@@ -1,0 +1,16 @@
+node_modules/
+test-results/
+playwright-report/
+*.log
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Teacher export files
+课堂宠物园-*.json
+*.csv
+*.xls
+*.xlsx
+backups/

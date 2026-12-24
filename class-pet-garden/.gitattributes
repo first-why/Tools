@@ -1,0 +1,10 @@
+*.png binary
+*.zip binary
+index.html binary
+*.cmd text eol=crlf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.bat text eol=crlf
