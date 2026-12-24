@@ -1,0 +1,1 @@
+{"allowed":0,"bits":8,"color":false,"dx":0,"dy":0,"format":"PixelInspector/compare/1","height":1100,"minArea":10,"threshold":24,"width":1600,"zones":[{"name":"芯片表面","rect":[546,296,508,508]},{"name":"右侧引脚","rect":[1056,312,70,476]},{"name":"左侧电阻","rect":[170,185,195,709]}]}

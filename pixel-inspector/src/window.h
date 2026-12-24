@@ -2,6 +2,8 @@
 #include "analysis.h"
 #include "canvas.h"
 #include "charts.h"
+#include "diffpage.h"
+#include <QStackedLayout>
 #include "ui.h"
 #include <QFutureWatcher>
 #include <QSplitter>
@@ -15,11 +17,16 @@ public:
     bool open(const QString &path, int index=0);
     void load(const QImage &im, QString name, int index);
     bool saveData(const QString &path) const;
-    bool busy() const { return computing; }
+    bool busy() const { return computing || comparison->busy(); }
+    pi::DiffPage *diff() const {return comparison;}
+    void showComparison(bool second);
     pi::Stats results() const { return stats; }
     Selection region() const { return selected; }
 private:
-    void demo(bool pair);
+    void demo(bool pair,bool identical=false);
+    QStackedLayout *pages;
+    QWidget *analyzer;
+    pi::DiffPage *comparison;
     void choose(int index);
     void focusImage(int index);
     void hidePair();

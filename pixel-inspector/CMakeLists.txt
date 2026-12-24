@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(PixelInspector VERSION 1.0.0 LANGUAGES CXX)
+project(PixelInspector VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,12 @@ endif()
 add_library(workbench STATIC
     resources/controls.qrc
     src/ui.cpp
+    src/guide.cpp
     src/analysis.cpp
+    src/comparison.cpp
+    src/diffpage.cpp
+    src/diffview.cpp
+    src/diffexport.cpp
     src/canvas.cpp
     src/charts.cpp
     src/demo.cpp

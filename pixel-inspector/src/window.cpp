@@ -18,10 +18,30 @@ using namespace ui;
 Window::Window() {
     setWindowTitle("PixelInspector  ·  像素分析工作台");
     resize(1440,900);
-    auto *outer=col(this,0,0);
-    auto *top=header(outer,"像素分析工作台");
+    pages=new QStackedLayout(this);
+    analyzer=new QWidget;analyzer->setObjectName("analyzer");
+    comparison=new pi::DiffPage;
+    pages->addWidget(analyzer);pages->addWidget(comparison);
+    auto *outer=col(analyzer,0,0);
+    auto *top=header(outer,{});
+    connect(navigation(top,false),&QPushButton::clicked,this,[this]{showComparison(true);});
+    connect(comparison,&pi::DiffPage::analyzePage,this,[this]{showComparison(false);});
+    connect(comparison,&pi::DiffPage::demoPair,this,[this](bool same){demo(true,same);});
+    connect(comparison,&pi::DiffPage::loadPair,this,[this](const QString &left,const QString &right){
+        if(open(left,0)) open(right,1);
+    });
+    connect(comparison,&pi::DiffPage::loadFile,this,[this](const QString &path,int i){open(path,i);});
+    connect(comparison,&pi::DiffPage::inspectAt,this,[this](QPoint a,QPoint b){
+        showComparison(false);focusImage(0);select({});freeze->setChecked(true);
+        sync->setChecked(a==b);
+        inspect(a);
+        for(int i=0;i<2;++i) src[i].view->setView(5,QPointF(i?b:a)+QPointF(.5,.5));
+        zoom->setText("500%");
+        if(a!=b) hint("已按各自坐标居中。两侧探针仍按同一原图坐标取值。");
+    });
     auto *example=button("示例","demo","plain","重新载入电路板");
     auto *pair=button("缺陷对照","compare","plain","载入两张示例图，查找缺脚与划痕");
+    example->setObjectName("sampleMenu");
     pair->setObjectName("demoPair");
     auto *openBtn=button("打开图像","open","primary","打开文件   Ctrl+O");
     auto *compare=button("添加对比","compare",{},"选择对照图 B   Ctrl+Shift+O");
@@ -35,12 +55,7 @@ Window::Window() {
     });
     exportBtn->setMenu(menu);
     for (auto *b : {example,pair,compare,exportBtn,openBtn}) top->addWidget(b);
-    finishHeader(top,this,
-        "打开图像或将文件拖到画布。拖入两张图片可同时对比。\n\n"
-        "滚轮以指针为中心缩放，右键拖动或按住 Ctrl 拖动可平移。双击漫游画布或按 F 适屏，按 1 查看原始大小。\n\n"
-        "矩形与剖线按住左键拖动绘制。多边形逐点单击，右键或双击闭合。角度依次点起点、顶点、终点。Esc 清除选区。\n\n"
-        "对比时 A、B 使用相同像素坐标，单击画布切换统计对象。16 位图按原始通道值计算，显示拉伸不影响统计。"
-        "\n\nCtrl+G 坐标定位　L 锁定或解锁读数　C 复制读数\nCtrl+V 粘贴图像　Ctrl+S 导出数据");
+    finishHeader(top,analyzer,Topic::Analyzer);
     auto *body=row(nullptr,12,12);
     outer->addLayout(body,1);
     auto *work=col(nullptr,0,10);
@@ -122,7 +137,7 @@ Window::Window() {
     samplesMenu->addAction("电路板",this,[this]{demo(false);});
     samplesMenu->addAction("16 位灰度阶梯",this,[this]{
         load(pi::steps16(),"steps-16bit.png",0);
-        hint("原始范围 28000 至 29920，每级增加 128。点击「拉伸灰度」观察低对比度细节。");
+        hint("16 位阶梯   ·   28000 – 29920");
     });
     example->setToolTip("选择示例图像");
     example->setMenu(samplesMenu);
@@ -144,14 +159,14 @@ Window::Window() {
     connect(axis,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int i){
         if (i==2 && section.size()!=2) {
             axis->setCurrentIndex(0);
-            hint("选择「剖线」后拖动鼠标绘制自定义线");
+            hint("尚无自定义剖线");
         }
         showLine();
     });
     openBtn->setShortcut(QKeySequence::Open);
     compare->setShortcut(QKeySequence("Ctrl+Shift+O"));
     auto shortcut=[this](const QKeySequence &key,auto action) {
-        connect(new QShortcut(key,this),&QShortcut::activated,this,action);
+        connect(new QShortcut(key,analyzer),&QShortcut::activated,this,action);
     };
     shortcut(QKeySequence::Save,[this]{exportAs(false);});
     shortcut(QKeySequence::Paste,[this]{
@@ -163,9 +178,15 @@ Window::Window() {
     shortcut(QKeySequence("Esc"),[this]{select({});});
     shortcut(QKeySequence("F"),[this]{fit();});
     shortcut(QKeySequence("1"),[this]{src[current].view->original();});
-    demo(false);
+    demo(true);
+    showComparison(true);
     src[0].view->setFocusPolicy(Qt::StrongFocus);
-    src[0].view->setFocus();
+
+}
+void Window::showComparison(bool second) {
+    pages->setCurrentWidget(second?static_cast<QWidget *>(comparison):analyzer);
+    if (second) comparison->findChild<pi::DiffView *>("diffView")->setFocus();
+    else src[current].view->setFocus();
 }
 Window::~Window() { if (stop) stop->store(true); }
 
@@ -178,15 +199,15 @@ QWidget *Window::toolbar() {
     QStringList tips={"滚轮缩放  ·  拖动平移  ·  双击适屏  ·  C 复制当前读数",
                       "拖动选取矩形区域  ·  Esc 清除","逐点单击绘制  ·  右键或双击闭合",
                       "拖动测量长度并生成灰度剖面","依次点选起点、顶点与终点"};
-    normalHint=tips.first();
+    normalHint="漫游";
     for (int i=0;i<names.size();++i) {
         auto *b=button(names[i],icons[i],"compact",tips[i]);
         group->addButton(b);
         b->setCheckable(true); b->setChecked(i==0);
         b->setObjectName("mode"+QString::number(i));
         tools->addWidget(b);
-        connect(b,&QPushButton::clicked,this,[this,i,tip=tips[i]]{
-            normalHint=tip;
+        connect(b,&QPushButton::clicked,this,[this,i,caption=names[i]]{
+            normalHint=caption;
             message->setText(normalHint);
             for (auto &s : src) s.view->setMode(Canvas::Mode(i));
         });
@@ -232,7 +253,7 @@ QWidget *Window::inspector() {
     freeze->setObjectName("freeze");
     freeze->setShortcut(QKeySequence("L"));
     connect(freeze,&QPushButton::toggled,this,[this](bool yes){
-        hint(yes?"探针已锁定，按 L 恢复跟随":"探针已恢复跟随");
+        hint(yes?"探针已锁定":"探针已恢复跟随");
     });
     head->addWidget(go);
     head->addWidget(freeze);
@@ -296,6 +317,9 @@ void Window::choose(int index) {
     if (!path.isEmpty()) open(path,index);
 }
 bool Window::open(const QString &path,int index) {
+    if (path.endsWith(".json",Qt::CaseInsensitive)) {
+        showComparison(true);return comparison->openRecipe(path);
+    }
     QString error;
     auto image=ui::read(path,&error);
     if (image.isNull()) { QMessageBox::warning(this,"无法读取图像",error); return false; }
@@ -326,21 +350,26 @@ void Window::load(const QImage &im,QString name,int index) {
     }
     refresh(); fit();
     inspect(pos); compute(); showLine();
+    comparison->setSources(src[0].image,src[0].name,src[1].image,src[1].name);
     message->setText(normalHint);
 }
-void Window::demo(bool pair) {
+void Window::demo(bool pair,bool identical) {
     load(pi::board(),"PCB-01.png",0);
-    if (pair) load(pi::board(true),"PCB-02.png",1);
+    if (pair) {
+        load(identical?src[0].image:pi::board(true),identical?"PCB-01.png":"PCB-02.png",1);
+        comparison->setRecipe(pi::Recipe::demo());
+    }
     inspect({1076,478});
     Selection s; s.rect=QRect(1015,428,219,224);
     select(s);
-    if (pair) hint("示例 B 有两处变化   ·   右侧引脚缺失与芯片左下方划痕");
+    if (pair) hint(identical?"同图对照":"缺陷对照");
 }
 void Window::hidePair() {
     auto &b=src[1];
     b.image={}; b.display={};
     b.view->hide();
-    b.view->setImage({},{});
+    b.view->setImage({},{});b.name.clear();
+    if(!src[0].image.isNull()) comparison->setSources(src[0].image,src[0].name,{},{});
     current=0;
     if (!src[0].image.isNull()) { refresh(); fit(); compute(); inspect(pos); }
 }
@@ -454,15 +483,17 @@ void Window::showLine() {
 }
 void Window::calibrate() {
     QDialog dialog(this);
+    dialog.setWindowFlag(Qt::WindowContextHelpButtonHint,false);
     dialog.setWindowTitle("图像标定");
     auto *box=col(&dialog,20,12);
+    auto *bar=row();bar->addWidget(label("长度标定","title"));bar->addStretch();bar->addWidget(guideButton(&dialog,Topic::Calibration));box->addLayout(bar);
     auto *ratio=new QDoubleSpinBox;
     ratio->setObjectName("mmPerPx");
     ratio->setDecimals(8); ratio->setRange(0,1e6); ratio->setSingleStep(.001);
     ratio->setSuffix("  mm / px"); ratio->setValue(pitch);
     const double length=section.size()==2?QLineF(section[0],section[1]).length():0.;
     if (length>0) {
-        box->addWidget(label(QString("已知参考线长  %1 px，请输入实际长度").arg(length,0,'f',2),"strong"));
+        box->addWidget(label(QString("参考线  %1 px   ·   实际长度").arg(length,0,'f',2),"strong"));
         auto *reference=new QDoubleSpinBox;
         reference->setObjectName("reference");
         reference->setDecimals(6);reference->setRange(0.,1e6);reference->setSuffix("  mm");
@@ -474,10 +505,9 @@ void Window::calibrate() {
             QSignalBlocker guard(reference);reference->setValue(k*length);
         });
         box->addWidget(reference);
-    } else box->addWidget(label("先画一条已知长度的剖线，可按实物标定。","muted"));
-    box->addWidget(label("每像素长度（0 恢复像素单位）","strong"));
+    }
+    box->addWidget(label("每像素长度","strong"));
     box->addWidget(ratio);
-    box->addWidget(label("仅适用于同比例、无透视变化的平面图像。","tiny"));
     auto *apply=button("应用标定",{},"primary");
     connect(apply,&QPushButton::clicked,&dialog,&QDialog::accept);
     box->addWidget(apply);
@@ -485,14 +515,18 @@ void Window::calibrate() {
 }
 void Window::locate() {
     QDialog dialog(this);
+    dialog.setWindowFlag(Qt::WindowContextHelpButtonHint,false);
     dialog.setWindowTitle("定位像素");
+    dialog.setMinimumWidth(300);
     auto *box=col(&dialog,20,12);
     auto *form=new QFormLayout;
     auto *x=new QSpinBox,*y=new QSpinBox;
     x->setRange(0,src[current].image.width()-1);x->setValue(pos.x());
     y->setRange(0,src[current].image.height()-1);y->setValue(pos.y());
     form->addRow("X",x);form->addRow("Y",y);
-    box->addWidget(label("图像左上角为 (0, 0)，定位后锁定探针。","muted"));
+    auto *bar=row();
+    bar->addWidget(label("定位像素","title"));bar->addStretch();
+    bar->addWidget(guideButton(&dialog,Topic::Analyzer));box->addLayout(bar);
     box->addLayout(form);
     auto *go=button("定位",{},"primary");
     box->addWidget(go);connect(go,&QPushButton::clicked,&dialog,&QDialog::accept);

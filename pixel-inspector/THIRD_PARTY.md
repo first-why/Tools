@@ -1,4 +1,4 @@
-# PixelInspector 1.0.0 依赖说明
+# PixelInspector 1.1.0 依赖说明
 
 项目自有代码使用 MIT 许可证，见源码中的 `LICENSE` 或免安装包中的 `LICENSE.txt`。第三方库保留各自的许可和版权声明。
 
@@ -11,6 +11,6 @@
 
 ## 对应 Qt 源码
 
-本版本使用未修改的 Qt 6.6.3 MSVC 2019 x64 发行库。对应源码与程序在同一发布页提供，可下载 [qtbase](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/qtbase-everywhere-src-6.6.3.tar.xz) 和 [qtimageformats](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/qtimageformats-everywhere-src-6.6.3.tar.xz)。完整模块也可在 [Qt 6.6.3 源码归档](https://download.qt.io/archive/qt/6.6/6.6.3/submodules/) 找到。
+本版本使用未修改的 Qt 6.6.3 MSVC 2019 x64 发行库。对应源码由本仓库的 Qt 桌面工具 1.0.0 发布页提供，可下载 [qtbase](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/qtbase-everywhere-src-6.6.3.tar.xz) 和 [qtimageformats](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/qtimageformats-everywhere-src-6.6.3.tar.xz)。完整模块也可在 [Qt 6.6.3 源码归档](https://download.qt.io/archive/qt/6.6/6.6.3/submodules/) 找到。
 
 若要重新构建本应用，请参考项目 README 中的 CMake 命令，指定自己的 Qt 安装目录。更多信息见 [Qt 开源许可说明](https://www.qt.io/development/open-source-lgpl-obligations)。

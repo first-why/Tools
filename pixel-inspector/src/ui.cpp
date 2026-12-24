@@ -228,8 +228,8 @@ QScrollArea *scroll(QWidget *contents) {
 QHBoxLayout *header(QVBoxLayout *layout, const QString &tagline) {
     auto *h = panel("header");
     h->setFixedHeight(72);
-    auto *items = row(h,0,10);
-    items->setContentsMargins(22,0,20,0);
+    auto *items = row(h,0,6);
+    items->setContentsMargins(17,0,15,0);
     auto *badge = label({});
     auto px = logo(76);
     px.setDevicePixelRatio(2.);
@@ -244,19 +244,25 @@ QHBoxLayout *header(QVBoxLayout *layout, const QString &tagline) {
     layout->addWidget(h);
     return items;
 }
-void finishHeader(QHBoxLayout *items, QWidget *owner, const QString &help) {
+QPushButton *navigation(QHBoxLayout *items,bool second) {
+    auto *nav=row(nullptr,0,4);
+    auto *first=button("像素分析","target","plain");
+    auto *next=button("差异检测","compare","plain");
+    first->setObjectName("firstPage");next->setObjectName("secondPage");
+    auto *active=second?next:first;
+    active->setCheckable(true);active->setChecked(true);
+    QObject::connect(active,&QPushButton::clicked,active,[active]{active->setChecked(true);});
+    nav->addWidget(first);nav->addWidget(next);items->insertLayout(4,nav);
+    return second?first:next;
+}
+void finishHeader(QHBoxLayout *items,QWidget *owner,Topic topic) {
     items->addWidget(divider(true));
-    auto *mode = button({},"theme","plain","切换明暗主题");
-    auto *about = button({},"help","plain","使用说明   F1");
+    auto *mode=button({},"theme","plain","切换明暗主题");
     items->addWidget(mode);
-    items->addWidget(about);
-    about->setShortcut(QKeySequence::HelpContents);
-    QObject::connect(mode, &QPushButton::clicked, owner, []{
+    items->addWidget(guideButton(owner,topic));
+    QObject::connect(mode,&QPushButton::clicked,owner,[]{
         theme(!light());
-        QSettings().setValue("ui/light", light());
-    });
-    QObject::connect(about, &QPushButton::clicked, owner, [owner,help]{
-        QMessageBox::information(owner, product()+"  1.0", help);
+        QSettings().setValue("ui/light",light());
     });
 }
 void compact(QWidget *w) {
@@ -313,6 +319,8 @@ QLabel[kind="accent"] { color: $acc; font-weight: 600; }
 QLabel[kind="value"] { color: $text; }
 QLabel[kind="badge"] { color: $acc; background: $tint; padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: 600; }
 QPushButton { background: $panel; color: $text; padding: 6px 12px; border: 1px solid $line; border-radius: 6px; min-height: 20px; }
+QFrame[kind="header"] QPushButton { padding: 6px 8px; }
+QFrame[kind="header"] QPushButton[square="true"] { padding: 0; }
 QPushButton[kind="plain"] { background: transparent; border-color: transparent; }
 QPushButton[square="true"] { padding: 0; }
 QPushButton[kind="compact"] { padding: 3px 7px; }
@@ -358,6 +366,8 @@ QListWidget { background: transparent; border: 0; outline: none; }
 QListWidget::item { color: $text; padding: 6px 7px; border-radius: 5px; }
 QListWidget::item:hover { background: $raised; }
 QListWidget::item:selected { background: $tint; color: $acc; }
+QTableWidget { background: $panel; color: $text; alternate-background-color: $raised; selection-background-color: $tint; selection-color: $acc; border: none; outline: none; }
+QTableCornerButton::section, QHeaderView::section { background: $raised; color: $muted; border: none; padding: 6px; font-size: 13px; }
 QTabWidget::pane { border: none; }
 QTabBar { qproperty-drawBase: 0; }
 QTabBar::tab { padding: 8px 14px; background: transparent; color: $muted; border-bottom: 2px solid transparent; }
@@ -381,7 +391,7 @@ void init(const QString &name) {
     loadArtwork();
     QCoreApplication::setOrganizationName("first-why");
     QCoreApplication::setApplicationName(name);
-    QCoreApplication::setApplicationVersion("1.0.0");
+    QCoreApplication::setApplicationVersion("1.1.0");
     QApplication::setStyle(new ControlStyle);
     QFont f;
     f.setFamilies({"Microsoft YaHei UI","Noto Sans CJK SC","PingFang SC","Segoe UI","DejaVu Sans"});

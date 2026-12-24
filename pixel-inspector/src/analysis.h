@@ -23,6 +23,7 @@ struct Stats {
 using Cancel = std::shared_ptr<std::atomic_bool>;
 bool deep(const QImage &im);
 Pixel pixel(const QImage &im, QPoint point);
+int intensity(const QImage &im,int x,int y); // Caller must check coordinates.
 // Polygon vertices and line endpoints refer to zero-based pixel coordinates.
 Stats analyze(const QImage &im, QRect roi = {}, const QPolygon &poly = {}, const Cancel &stop = {});
 QVector<QPoint> raster(QPoint a, QPoint b);
