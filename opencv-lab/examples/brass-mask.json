@@ -1,0 +1,30 @@
+{
+    "format": "OpenCVLab/1",
+    "steps": [
+        {
+            "args": [
+                5,
+                32,
+                65,
+                75
+            ],
+            "id": "hsvRange"
+        },
+        {
+            "args": [
+                2,
+                1,
+                1
+            ],
+            "id": "morph_open"
+        },
+        {
+            "args": [
+                3,
+                1,
+                1
+            ],
+            "id": "morph_close"
+        }
+    ]
+}

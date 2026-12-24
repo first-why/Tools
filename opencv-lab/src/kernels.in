@@ -1,0 +1,5 @@
+// Exact source of the functions used to process the images, embedded by CMake.
+#pragma once
+namespace lab {
+static const char *const kernelText = R"cvsrc(@KERNELS@)cvsrc";
+}

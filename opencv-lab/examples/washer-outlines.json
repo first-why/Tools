@@ -1,0 +1,20 @@
+{
+    "format": "OpenCVLab/1",
+    "steps": [
+        {
+            "args": [
+                2
+            ],
+            "id": "median"
+        },
+        {
+            "args": [
+                118,
+                1300,
+                2,
+                0
+            ],
+            "id": "contours"
+        }
+    ]
+}

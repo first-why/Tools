@@ -1,0 +1,20 @@
+{
+    "format": "OpenCVLab/1",
+    "steps": [
+        {
+            "args": [
+                9,
+                52,
+                40
+            ],
+            "id": "bilateral"
+        },
+        {
+            "args": [
+                65,
+                18
+            ],
+            "id": "unsharp"
+        }
+    ]
+}
