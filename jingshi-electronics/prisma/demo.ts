@@ -1,0 +1,140 @@
+export const productImages: Record<string, string> = {
+  TNY286PG: "/images/products/tny286pg.jpg",
+  "AP1501A-12K5G-13": "/images/products/ap1501a-12k5g-13.jpg",
+  "LM2596SX-5.0/NOPB": "/images/products/lm2596sx-5.0-nopb.jpg",
+  RT8462GS: "/images/products/rt8462gs.jpg",
+  FS8205A: "/images/products/fs8205a.jpg",
+  MC74HC14ADR2G: "/images/products/mc74hc14adr2g.jpg",
+};
+
+export const products = [
+  {
+    name: "AC-DC直插电源开关芯片IC",
+    model: "TNY286PG",
+    category: "电源管理IC",
+    packageType: "DIP7",
+    highlight: "电源开关芯片，适用于AC-DC电源方案",
+    specsJson: JSON.stringify([
+      { label: "最小工作温度", value: "-30℃" },
+      { label: "最大工作温度", value: "90℃" },
+      { label: "最小电源电压", value: "4.5V" },
+      { label: "最大电源电压", value: "6.5V" },
+      { label: "尺寸", value: "5.1 × 5.3 × 1.5 mm" },
+    ]),
+    featuresJson: JSON.stringify([
+      "直插封装便于维修",
+      "宽温工作范围",
+      "适用于电源开关应用",
+    ]),
+  },
+  {
+    name: "开关稳压器IC / 电源管理芯片",
+    model: "AP1501A-12K5G-13",
+    category: "电源管理IC",
+    packageType: "TO-263-5",
+    highlight: "开关稳压器，电源管理应用",
+    specsJson: "[]",
+    featuresJson: JSON.stringify([
+      "开关稳压架构",
+      "TO-263-5封装",
+      "适合电源管理方案",
+    ]),
+  },
+  {
+    name: "开关稳压器",
+    model: "LM2596SX-5.0/NOPB",
+    category: "电源管理IC",
+    packageType: "TO263-5",
+    highlight: "经典降压开关稳压器方案",
+    specsJson: "[]",
+    featuresJson: JSON.stringify([
+      "5.0V输出版本",
+      "成熟稳定",
+      "广泛用于电源模块",
+    ]),
+  },
+  {
+    name: "LED驱动器IC芯片",
+    model: "RT8462GS",
+    category: "LED驱动",
+    packageType: null,
+    highlight: "照明及背光驱动应用",
+    specsJson: "[]",
+    featuresJson: JSON.stringify(["照明驱动", "背光应用", "高可靠LED方案"]),
+  },
+  {
+    name: "低内阻锂电池保护IC芯片",
+    model: "FS8205A",
+    category: "保护/开关IC",
+    packageType: null,
+    highlight: "锂电池保护，低内阻设计",
+    specsJson: "[]",
+    featuresJson: JSON.stringify(["低内阻", "锂电池保护", "适合便携设备"]),
+  },
+  {
+    name: "门极和反相器逻辑芯片",
+    model: "MC74HC14ADR2G",
+    category: "逻辑芯片",
+    packageType: "SOP14",
+    highlight: "逻辑电平转换与信号整形",
+    specsJson: "[]",
+    featuresJson: JSON.stringify(["SOP14封装", "门极与反相器", "通用逻辑应用"]),
+  },
+];
+
+export const partners = [
+  {
+    name: "TDK",
+    nameCn: "TDK",
+    website: "https://www.tdk.com/",
+    remark: "全球领先的电子元器件制造商，磁材与被动元件",
+  },
+  {
+    name: "UniOhm",
+    nameCn: "厚声",
+    website: "https://www.uni-ohm.com/",
+    remark: "贴片电阻、排阻等被动元件",
+  },
+  {
+    name: "SAMSUNG",
+    nameCn: "三星",
+    website: "https://semiconductor.samsung.com/",
+    remark: "三星半导体，MLCC 等被动与存储方案",
+  },
+  {
+    name: "MURATA",
+    nameCn: "村田",
+    website: "https://www.murata.com/",
+    remark: "MLCC、电感、滤波器等精密元件",
+  },
+  {
+    name: "YAGEO",
+    nameCn: "国巨",
+    website: "https://www.yageo.com/",
+    remark: "全球领先的被动元件供应商",
+  },
+  {
+    name: "WALSIN",
+    nameCn: "华新",
+    website: "https://www.passivecomponent.com/",
+    remark: "华新科技，电阻电容等被动元件",
+  },
+  {
+    name: "sunlord",
+    nameCn: "顺络",
+    website: "https://www.sunlordinc.com/",
+    remark: "电感、磁珠、天线等磁性元件",
+  },
+  {
+    name: "BPS",
+    nameCn: "晶丰明源",
+    website: "https://www.bpsemi.com/",
+    remark: "LED 驱动与电源管理 IC",
+  },
+  {
+    name: "Kiwi",
+    nameCn: "必易微",
+    website: "https://www.kiwi-inst.com/",
+    remark: "电源管理、LED 驱动等 IC 方案",
+  },
+];

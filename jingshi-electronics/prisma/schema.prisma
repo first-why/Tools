@@ -1,0 +1,276 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  name         String   @default("员工")
+  phone        String?  @unique
+  role         String   @default("staff") // visitor | staff | admin
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions           Session[]
+  submittedApprovals ApprovalRequest[] @relation("ApprovalSubmitter")
+  reviewedApprovals  ApprovalRequest[] @relation("ApprovalReviewer")
+}
+
+model Session {
+  tokenHash String    @id
+  userId    String
+  expiresAt DateTime
+  user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+model ApprovalRequest {
+  id            String    @id @default(cuid())
+  entity        String // product | inventory | production | partner | inquiry
+  action        String // create | update | delete
+  targetId      String?
+  payloadJson   String
+  summary       String
+  status        String    @default("pending") // pending | approved | rejected
+  submitterId   String
+  reviewerId    String?
+  reviewComment String?
+  createdAt     DateTime  @default(now())
+  reviewedAt    DateTime?
+
+  submitter AdminUser  @relation("ApprovalSubmitter", fields: [submitterId], references: [id])
+  reviewer  AdminUser? @relation("ApprovalReviewer", fields: [reviewerId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([submitterId, createdAt])
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  name        String
+  companyName String?
+  phone       String
+  email       String?
+  remark      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  inquiries   Inquiry[]
+  salesOrders SalesOrder[]
+
+  @@index([phone])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  username    String
+  displayName String?
+  action      String
+  entity      String
+  targetId    String?
+  summary     String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  name         String
+  model        String   @unique
+  category     String
+  packageType  String?
+  highlight    String?
+  specsJson    String   @default("[]")
+  featuresJson String   @default("[]")
+  description  String?
+  imageUrl     String?
+  docFile      String?
+  published    Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  inventory      Inventory?
+  stockMoves     StockMove[]
+  productions    ProductionOrder[]
+  salesOrders    SalesOrder[]
+  purchaseOrders PurchaseOrder[]
+
+  @@index([published, sortOrder])
+}
+
+model Inventory {
+  id          String   @id @default(cuid())
+  productId   String   @unique
+  quantity    Int      @default(0)
+  safetyStock Int      @default(0)
+  unit        String   @default("pcs")
+  warehouse   String   @default("塘厦仓")
+  location    String?
+  remark      String?
+  updatedAt   DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model StockMove {
+  beforeQty Int?
+  afterQty  Int?
+  id        String   @id @default(cuid())
+  productId String
+  type      String
+  quantity  Int
+  reason    String?
+  operator  String?
+  refType   String?
+  refId     String?
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([productId, createdAt])
+  @@index([refType, refId])
+}
+
+model ProductionOrder {
+  id          String    @id @default(cuid())
+  productId   String?
+  batchNo     String    @unique
+  productName String
+  model       String?
+  quantity    Int
+  completed   Int       @default(0)
+  status      String    @default("planned")
+  startDate   DateTime?
+  dueDate     DateTime?
+  remark      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([status, dueDate])
+  @@index([productId])
+}
+
+model Partner {
+  id        String   @id @default(cuid())
+  name      String
+  nameCn    String
+  website   String?
+  remark    String?
+  published Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+model Inquiry {
+  convertedOrderNo String?
+  id               String   @id @default(cuid())
+  customerId       String?
+  name             String
+  companyName      String?
+  phone            String
+  email            String?
+  product          String?
+  message          String
+  status           String   @default("new")
+  remark           String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([customerId])
+}
+
+model SalesOrder {
+  shippedAt     DateTime?
+  id            String    @id @default(cuid())
+  orderNo       String    @unique
+  customerId    String?
+  customerName  String
+  companyName   String?
+  phone         String
+  productName   String
+  model         String?
+  productId     String?
+  quantity      Int
+  unitPrice     Float?
+  amount        Float?
+  paidAmount    Float     @default(0)
+  paymentStatus String    @default("unpaid")
+  status        String    @default("pending")
+  dueDate       DateTime?
+  remark        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  product  Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([shippedAt])
+  @@index([status, dueDate])
+  @@index([customerId])
+  @@index([productId])
+  @@index([createdAt])
+}
+
+model PurchaseOrder {
+  id            String    @id @default(cuid())
+  orderNo       String    @unique
+  supplierName  String
+  phone         String?
+  productName   String
+  model         String?
+  productId     String?
+  quantity      Int
+  unitPrice     Float?
+  amount        Float?
+  paidAmount    Float     @default(0)
+  paymentStatus String    @default("unpaid")
+  status        String    @default("pending")
+  receivedAt    DateTime?
+  remark        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([status, createdAt])
+}
+
+model PaymentRecord {
+  id        String   @id @default(cuid())
+  type      String
+  refType   String
+  refId     String
+  orderNo   String?
+  partyName String?
+  amount    Float
+  method    String?
+  remark    String?
+  operator  String?
+  paidAt    DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([refType, refId])
+  @@index([paidAt])
+}
