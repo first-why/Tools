@@ -20,7 +20,8 @@ struct Op {
 struct Step {
     QString id;
     QVector<int> args;
-    bool operator==(const Step &other) const { return id==other.id && args==other.args; }
+    bool enabled=true;
+    bool operator==(const Step &other) const { return id==other.id && args==other.args && enabled==other.enabled; }
 };
 using Pipeline = QVector<Step>;
 struct Result {

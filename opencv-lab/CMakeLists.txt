@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(OpenCVLab VERSION 1.0.0 LANGUAGES CXX)
+project(OpenCVLab VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,9 @@ endif()
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/kernels.h)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/kernels.h" KERNELS)
+# Split raw literals at function boundaries to stay below MSVC's 16 KiB
+# limit per literal. Adjacent literals concatenate without changing the text.
+string(REPLACE "inline cv::Mat" ")cvsrc\"\nR\"cvsrc(inline cv::Mat" KERNELS "${KERNELS}")
 configure_file(src/kernels.in "${CMAKE_CURRENT_BINARY_DIR}/kernel_text.h" @ONLY)
 
 add_library(workbench STATIC
@@ -30,6 +33,12 @@ add_library(workbench STATIC
     src/ui.cpp
     src/algorithms.cpp
     src/demo.cpp
+    src/inspection.cpp
+    src/inspectionview.cpp
+    src/report.cpp
+    src/inspectionpage.cpp
+    src/guide.cpp
+    src/floweditor.cpp
     src/preview.cpp
     src/window.cpp
 )

@@ -352,6 +352,96 @@ inline cv::Mat houghLines(const cv::Mat &src, const std::vector<int> &p) {
     return dst;
 }
 
+inline cv::Mat grayBand(const cv::Mat &src, const std::vector<int> &p) {
+    cv::Mat dst;
+    cv::Mat gray;
+    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
+    cv::inRange(gray, std::min(p[0], p[1]), std::max(p[0], p[1]), dst);
+    return dst;
+}
+
+inline cv::Mat shading(const cv::Mat &src, const std::vector<int> &p) {
+    cv::Mat dst;
+    cv::Mat gray, background;
+    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
+    const int side = 2 * p[0] + 1;
+    cv::blur(gray, background, cv::Size(side, side));
+    cv::addWeighted(gray, 1., background, -1., p[1], dst);
+    return dst;
+}
+
+inline cv::Mat areaFilter(const cv::Mat &src, const std::vector<int> &p) {
+    cv::Mat dst;
+    cv::Mat binary, labels;
+    cv::cvtColor(src, binary, cv::COLOR_BGR2GRAY);
+    cv::threshold(binary, binary, p[0], 255, cv::THRESH_BINARY);
+    const int count = cv::connectedComponents(binary, labels, 8, CV_32S);
+    std::vector<int> areas(count, 0);
+    for (int y = 0; y < labels.rows; ++y) {
+        const int *row = labels.ptr<int>(y);
+        for (int x = 0; x < labels.cols; ++x) ++areas[row[x]];
+    }
+    dst.create(binary.size(), CV_8UC1);
+    for (int y = 0; y < labels.rows; ++y) {
+        const int *row = labels.ptr<int>(y);
+        auto *output = dst.ptr<unsigned char>(y);
+        for (int x = 0; x < labels.cols; ++x) {
+            const int area = areas[row[x]];
+            output[x] = row[x] && area >= p[1] && (!p[2] || area <= p[2]) ? 255 : 0;
+        }
+    }
+    return dst;
+}
+
+inline cv::Mat fillHoles(const cv::Mat &src, const std::vector<int> &p) {
+    cv::Mat dst;
+    cv::Mat binary, outside;
+    cv::cvtColor(src, binary, cv::COLOR_BGR2GRAY);
+    cv::threshold(binary, binary, p[0], 255, cv::THRESH_BINARY);
+    cv::copyMakeBorder(binary, outside, 1, 1, 1, 1, cv::BORDER_CONSTANT, cv::Scalar(0));
+    cv::floodFill(outside, cv::Point(0, 0), cv::Scalar(255));
+    cv::Mat holes = outside(cv::Rect(1, 1, src.cols, src.rows));
+    cv::bitwise_not(holes, dst);
+    if (p[1] == 0) cv::bitwise_or(dst, binary, dst);
+    return dst;
+}
+
+inline cv::Mat distanceMap(const cv::Mat &src, const std::vector<int> &p) {
+    cv::Mat dst;
+    cv::Mat gray, binary, dist;
+    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
+    cv::threshold(gray, gray, p[0], 255, cv::THRESH_BINARY);
+    cv::copyMakeBorder(gray, binary, 1, 1, 1, 1, cv::BORDER_CONSTANT, cv::Scalar(0));
+    cv::distanceTransform(binary, dist, cv::DIST_L2, 5);
+    cv::Mat inner = dist(cv::Rect(1, 1, src.cols, src.rows));
+    double peak = 0.;
+    cv::minMaxLoc(inner, nullptr, &peak);
+    double scale = p[1] > 0 ? p[1] : std::max(1., peak);
+    inner.convertTo(dst, CV_8U, 255. / scale);
+    return dst;
+}
+
+inline cv::Mat houghCircles(const cv::Mat &src, const std::vector<int> &p) {
+    cv::Mat dst;
+    if (src.total() > 4000000 || std::max(src.cols, src.rows) > 10000)
+        throw std::length_error("Circle detection exceeds 4 MP or 10000 pixels per side.");
+    cv::Mat gray;
+    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
+    cv::GaussianBlur(gray, gray, cv::Size(5, 5), 1.25);
+    const int low = std::min(p[0], p[1]), high = std::max(p[0], p[1]);
+    std::vector<cv::Vec3f> circles;
+    cv::HoughCircles(gray, circles, cv::HOUGH_GRADIENT, 1.5, p[2], 120., p[3], low, std::max(low + 1, high));
+    dst = src.clone();
+    for (const auto &circle : circles) {
+        int radius = cvRound(circle[2]);
+        if (radius < low || radius > high) continue;
+        const cv::Point center(cvRound(circle[0]), cvRound(circle[1]));
+        cv::circle(dst, center, radius, cv::Scalar(25, 186, 255), 2, cv::LINE_AA);
+        cv::drawMarker(dst, center, cv::Scalar(25, 186, 255), cv::MARKER_CROSS, 12, 2);
+    }
+    return dst;
+}
+
 inline cv::Mat rotate(const cv::Mat &src, const std::vector<int> &p) {
     cv::Mat dst;
     const auto matrix = cv::getRotationMatrix2D(cv::Point2f(src.cols / 2.f, src.rows / 2.f), p[0], p[1] / 100.0);

@@ -14,6 +14,9 @@ int main(int argc, char **argv) {
     for (const auto &recipe : lab::recipes()) cases.push_back(recipe.second);
     cases.push_back({lab::defaults("gaussian"),lab::defaults("canny"),lab::defaults("morph_close"),lab::defaults("contours")});
     cases.push_back({{"adjust",{105,-20}},{"gamma",{85}},{"resize",{60,2}},{"sobel",{1,120}}});
+    cases.push_back({{"binary",{110,0}},{"sobel",{1,120},false}});
+    cases.push_back({{"invert",{},false}});
+    cases.push_back({{"resize",{60,1},false},{"grayscale",{}},{"invert",{},false},{"median",{3}}});
     out << "#include \"algorithms.h\"\n#include <iostream>\n";
     for (int i=0;i<cases.size();++i)
         out<<lab::code(cases[i]).replace("processImage(",QString("test_%1(").arg(i));

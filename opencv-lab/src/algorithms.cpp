@@ -61,6 +61,13 @@ const QVector<Op> &all() {
          "通过反锐化掩模增强高频信息。强度过高会产生光晕。",
          {{"强度 (%)", "strengthPercent", 1, 300, 120},
           {"标准差 × 10", "sigma10", 1, 60, 16}}, &kernels::unsharp},
+        {"shading", "滤波与增强", "背景光照校正",
+         "以局部均值估计背景，减去背景后加上基准灰度。半径应覆盖目标纹理，适合缓慢变化的照明。",
+         {{"背景半径 (px)","backgroundRadius",1,200,48},
+          {"基准灰度","baseline",0,255,128}}, &kernels::shading},
+        {"grayBand", "阈值分割", "灰度区间筛选",
+         "保留灰度处于两个端点之间的像素，含端点。可同时去掉过暗背景与过亮反光。",
+         {{"端点 A","levelA",0,255,95},{"端点 B","levelB",0,255,205}}, &kernels::grayBand},
         {"binary", "阈值分割", "固定阈值",
          "选择一个全局灰度阈值。切换极性可交换前景与背景。",
          {{"灰度阈值", "threshold", 0, 255, 125},
@@ -127,6 +134,16 @@ const QVector<Op> &all() {
          {{"半径 (px)", "radius", 1, 22, 4},
           {"迭代次数", "iterations", 1, 6, 1},
           {"形状", "shape", 0, 2, 1, {"矩形","椭圆","十字"}}}, &kernels::morph_blackhat},
+        {"areaFilter", "区域处理", "连通域面积筛选",
+         "先按亮目标二值化，再按八连通区域的实际像素数筛选。最大面积为 0 时不设上限。适合去除孤立噪点。",
+         {{"灰度阈值","threshold",0,255,127},{"最小面积 (px²)","minPixels",1,1000000,120},
+          {"最大面积 (0 不限)","maxPixels",0,24000000,0}}, &kernels::areaFilter},
+        {"fillHoles", "区域处理", "孔洞填充与提取",
+         "通过图像外围的背景漫水填充识别封闭孔洞。可以填平孔洞，也可以只输出孔洞掩膜。",
+         {{"灰度阈值","threshold",0,255,127},{"输出","holesOnly",0,1,0,{"填充目标","只提取孔洞"}}}, &kernels::fillHoles},
+        {"distanceMap", "区域处理", "距离变换",
+         "以亮度表示前景到最近背景的近似欧氏距离。上限为 0 时按当前最大距离归一化。可观察工件厚度和中心区域。",
+         {{"灰度阈值","threshold",0,255,127},{"上限 px (0 自动)","distanceLimit",0,512,0}}, &kernels::distanceMap},
         {"contours", "特征与轮廓", "轮廓分析",
          "按阈值分割并筛选轮廓。面积下限以像素平方计，可叠加外接矩形或最小外接圆。",
          {{"灰度阈值", "threshold", 0, 255, 110},
@@ -149,6 +166,10 @@ const QVector<Op> &all() {
          {{"投票下限", "votes", 5, 250, 70},
           {"最短线段", "minLength", 1, 350, 50},
           {"最大间隔", "maxGap", 0, 80, 12}}, &kernels::houghLines},
+        {"houghCircles", "特征与轮廓", "Hough 圆检测",
+         "用梯度霍夫变换检测圆，并标出圆心。按两个端点限定半径范围，增大圆心间距可减少重复圆。输入限 400 万像素、单边 1 万像素。",
+         {{"半径 A (px)","radiusA",2,250,42},{"半径 B (px)","radiusB",2,250,64},
+          {"最小圆心间距","minDistance",8,512,80},{"投票下限","votes",15,160,42}}, &kernels::houghCircles},
         {"rotate", "几何变换", "旋转与缩放",
          "围绕图像中心旋转，按比例缩放内容，保持画布宽高不变。",
          {{"角度 (°)", "degrees", -180, 180, 22},
@@ -172,7 +193,9 @@ const QVector<QPair<QString,Pipeline>> &recipes() {
         {"齿轮边缘", {{"gaussian",{2,12}},{"canny",{42,118,1,1}},{"morph_close",{1,1,1}}}},
         {"金色部件分割", {{"hsvRange",{5,32,65,75}},{"morph_open",{2,1,1}},{"morph_close",{3,1,1}}}},
         {"垫圈外形检查", {{"median",{2}},{"contours",{118,1300,2,0}}}},
-        {"降噪与锐化", {{"bilateral",{9,52,40}},{"unsharp",{65,18}}}}
+        {"降噪与锐化", {{"bilateral",{9,52,40}},{"unsharp",{65,18}}}},
+        {"垫圈内孔提取", {{"median",{1}},{"otsu",{0}},{"fillHoles",{127,1}},{"areaFilter",{127,500,3500}}}},
+        {"垫圈外径定位", {{"gaussian",{2,12}},{"houghCircles",{45,62,75,42}}}}
     };
     return choices;
 }
@@ -199,22 +222,30 @@ bool valid(const Pipeline &steps) {
 QByteArray preset(const Pipeline &steps) {
     if (!valid(steps)) return {};
     QJsonArray arr;
+    bool bypass=false;
     for (const auto &s : steps) {
         QJsonArray args;
         for (int v : s.args) args.append(v);
-        arr.append(QJsonObject{{"id",s.id},{"args",args}});
+        QJsonObject obj{{"id",s.id},{"args",args}};
+        if (!s.enabled) {obj.insert("enabled",false);bypass=true;}
+        arr.append(obj);
     }
-    return QJsonDocument(QJsonObject{{"format","OpenCVLab/1"},{"steps",arr}}).toJson();
+    return QJsonDocument(QJsonObject{{"format",bypass?"OpenCVLab/2":"OpenCVLab/1"},{"steps",arr}}).toJson();
 }
 bool parse(const QByteArray &json,Pipeline *out) {
     if (!out || json.size()>65536) return false;
     const QJsonObject doc=QJsonDocument::fromJson(json).object();
-    if (doc.value("format").toString()!="OpenCVLab/1") return false;
+    const auto version=doc.value("format").toString();
+    if (version!="OpenCVLab/1" && version!="OpenCVLab/2") return false;
     Pipeline draft;
     for (const auto &item : doc.value("steps").toArray()) {
         auto obj=item.toObject();
         if (!obj.value("args").isArray()) return false;
         Step s{obj.value("id").toString(),{}};
+        if (obj.contains("enabled")) {
+            if (version!="OpenCVLab/2" || !obj.value("enabled").isBool()) return false;
+            s.enabled=obj.value("enabled").toBool();
+        }
         for (const auto &value : obj.value("args").toArray()) {
             if (!value.isDouble() || value.toDouble()!=value.toInt()) return false;
             s.args<<value.toInt();
@@ -226,8 +257,11 @@ bool parse(const QByteArray &json,Pipeline *out) {
     return true;
 }
 
-QString code(const Pipeline &steps) {
-    if (!valid(steps)) return {};
+QString code(const Pipeline &pipeline) {
+    if (!valid(pipeline)) return {};
+    Pipeline steps;
+    for (const auto &s:pipeline) if (s.enabled) steps<<s;
+    if (steps.isEmpty()) steps<<defaults("identity");
     // Pull each function body directly from kernels.h. Only substitute validated
     // integer literals, and never interpret imported strings as instructions.
     const QString src=QString::fromUtf8(kernelText);
@@ -287,6 +321,7 @@ Result run(const QImage &input,const Pipeline &steps) {
         QElapsedTimer timer;
         timer.start();
         for (const auto &s : steps) {
+            if (!s.enabled) continue;
             if (m.channels()==1) cv::cvtColor(m,m,cv::COLOR_GRAY2BGR);
             std::vector<int> p(s.args.cbegin(),s.args.cend());
             m=find(s.id)->evaluate(m,p);
@@ -295,6 +330,10 @@ Result run(const QImage &input,const Pipeline &steps) {
         res.image=toImage(m);
         if (res.image.isNull()) res.error="未能生成结果，请降低图像分辨率。";
     } catch (const std::length_error &e) {
+        if (QString::fromUtf8(e.what()).startsWith("Circle")) {
+            res.error="圆检测输入上限为 400 万像素，单边不超过 1 万像素。请先缩小图像。";
+            return res;
+        }
         res.error=QString::fromUtf8(e.what()).startsWith("Feature") ?
             "特征检测输入上限为 800 万像素，请先缩小图像。" :
             "调整后图像超过 2400 万像素或单边超过 10 万像素，请减小缩放比例。";

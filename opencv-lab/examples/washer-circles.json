@@ -1,0 +1,21 @@
+{
+    "format": "OpenCVLab/1",
+    "steps": [
+        {
+            "args": [
+                2,
+                12
+            ],
+            "id": "gaussian"
+        },
+        {
+            "args": [
+                45,
+                62,
+                75,
+                42
+            ],
+            "id": "houghCircles"
+        }
+    ]
+}

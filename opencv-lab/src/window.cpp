@@ -1,4 +1,5 @@
 #include "window.h"
+#include "floweditor.h"
 #include <QButtonGroup>
 #include <QClipboard>
 #include <QDateTime>
@@ -46,11 +47,23 @@ bool writeFile(const QString &path,const QByteArray &data) {
 Window::Window() {
     setWindowTitle("OpenCVLab  ·  图像算法实验室");
     resize(1480,910);
-    auto *outer=col(this,0,0);
-    auto *top=header(outer,"图像算法实验室");
+    pages=new QStackedLayout(this);
+    station=new inspect::Page;
+    experiment=new QWidget;
+    experiment->setObjectName("experiment");
+    pages->addWidget(station);pages->addWidget(experiment);
+    auto *outer=col(experiment,0,0);
+    auto *top=header(outer,{});
+    auto *other=workspaces(top,false);
+    connect(other,&QPushButton::clicked,this,[this]{showInspection(true);});
+    connect(station,&inspect::Page::labRequested,this,[this]{showInspection(false);});
+    connect(station,&inspect::Page::loadPath,this,[this](const QString &path){open(path);});
+    connect(station,&inspect::Page::sendImage,this,[this](QImage im,QString caption){
+        load(im,caption);showInspection(false);
+    });
     auto *samples=button("示例图","demo","plain");
     auto *menu=new QMenu(samples);
-    QStringList names={"精密齿轮","缺损垫圈","噪声样本"};
+    QStringList names={"精密齿轮","缺损垫圈","噪声样本","合格垫圈"};
     for(int i=0;i<names.size();i++)
         menu->addAction(names[i],this,[this,i,caption=names[i]]{load(lab::example(i),caption);});
     samples->setMenu(menu);
@@ -64,7 +77,7 @@ Window::Window() {
     for (const auto &choice : lab::recipes()) {
         builtIn->addAction(choice.first,this,[this,choice]{
             setSteps(choice.second);
-            notify("已载入  "+choice.first+"   ·   点击撤回可逐步调整前置算法");
+            notify("已载入  "+choice.first+"   ·   可逐步调试");
         });
     }
     setup->setMenu(files);
@@ -72,11 +85,7 @@ Window::Window() {
     exportBtn=button("保存结果","save",{},"按原始分辨率重新处理并保存   Ctrl+S");
     batchBtn=button("批量处理","grid","plain","按当前流程批量生成 PNG");
     for (auto *b : {samples,setup,batchBtn,exportBtn,openBtn}) top->addWidget(b);
-    finishHeader(top,this,
-        "选择左侧算法，在右侧调节参数。滚轮缩放，拖动平移，双击适屏。滑动对比时可拖动中间的分界线。\n\n"
-        "固定当前结果后，切换其他算法即可比较两次输出。「加入流程」会保留这一步，并把结果作为下一步的输入。最多 12 步，撤回可继续编辑上一步。\n\n"
-        "预览最长边 1600 px。保存结果和批量处理均会重新读取原分辨率，尺寸相关参数可能产生不同效果。按 8 位 BGR 处理，忽略透明通道。\n\n"
-        "Ctrl+O 打开  ·  Ctrl+V 粘贴  ·  Ctrl+S 保存  ·  F 适应窗口");
+    finishHeader(top,experiment,false);
     auto *body=row(nullptr,12,12);
     outer->addLayout(body,1);
     body->addWidget(library());
@@ -94,7 +103,7 @@ Window::Window() {
     connect(preview,&Preview::dropped,this,[this](const QString &path){open(path);});
     openBtn->setShortcut(QKeySequence::Open);
     exportBtn->setShortcut(QKeySequence::Save);
-    connect(new QShortcut(QKeySequence::Paste,this),&QShortcut::activated,this,[this]{
+    connect(new QShortcut(QKeySequence::Paste,experiment),&QShortcut::activated,this,[this]{
         if (auto *edit=qobject_cast<QLineEdit *>(focusWidget())) {edit->paste();return;}
         auto im=qApp->clipboard()->image();
         if (!im.isNull()) {im.setDevicePixelRatio(1);load(im,"剪贴板");}
@@ -106,9 +115,13 @@ Window::Window() {
     load(lab::example(),"精密齿轮");
     choose(lab::defaults("canny"));
     preview->setFocusPolicy(Qt::StrongFocus);
-    preview->setFocus();
+    showInspection(true);
 }
 
+void Window::showInspection(bool activeMode) {
+    pages->setCurrentWidget(activeMode?static_cast<QWidget *>(station):experiment);
+    if (!activeMode) preview->setFocus();
+}
 QWidget *Window::library() {
     auto *panelWidget=panel();
     auto *left=col(panelWidget,12,10);
@@ -163,7 +176,7 @@ void Window::updateList() {
         auto *item=new QListWidgetItem(op.title,algorithms);
         item->setSizeHint(QSize(140,34));
         item->setData(Qt::UserRole,op.id);
-        item->setToolTip(op.id+"    "+op.about);
+        item->setToolTip(op.id);
         if (op.id==active.id) algorithms->setCurrentItem(item);
         ++n;
     }
@@ -207,7 +220,7 @@ QWidget *Window::view() {
     });
     connect(fitBtn,&QPushButton::clicked,preview,&Preview::fit);
     connect(preview,&Preview::magnified,this,[this](double z){mag->setText(QString::number(z,'f',1)+"×");});
-    connect(new QShortcut(QKeySequence("F"),this),&QShortcut::activated,this,[this]{
+    connect(new QShortcut(QKeySequence("F"),experiment),&QShortcut::activated,this,[this]{
         if(filter->hasFocus())filter->insert("f");else preview->fit();
     });
     work->addLayout(bar);
@@ -259,8 +272,7 @@ QWidget *Window::parameters() {
     right->addLayout(head);
     right->addWidget(divider());
     title=label({},"strong");
-    about=label({},"muted");about->setWordWrap(true);
-    right->addWidget(title);right->addWidget(about);
+    right->addWidget(title);
     params=col(nullptr,0,12);
     right->addLayout(params);
     right->addStretch();
@@ -287,6 +299,15 @@ QWidget *Window::parameters() {
     connect(save,&QPushButton::clicked,this,&Window::savePreset);
     actions->addWidget(clear); actions->addWidget(save,1);
     right->addLayout(actions);
+    auto *debug=button("逐步调试","play");
+    debug->setObjectName("debugFlow");right->addWidget(debug);
+    connect(debug,&QPushButton::clicked,this,[this]{
+        FlowEditor editor(this,input,steps());
+        if(editor.exec()==QDialog::Accepted) setSteps(editor.steps());
+    });
+    auto *send=button("送入检测","target",{},"按原图尺寸处理，送入工位检测");
+    send->setObjectName("sendToInspection");right->addWidget(send);
+    connect(send,&QPushButton::clicked,this,&Window::toInspection);
     auto *area=ui::scroll(pane);
     area->setFixedWidth(288);
     return area;
@@ -297,8 +318,8 @@ void Window::buildParams() {
         delete item;
     }
     const auto *op=lab::find(active.id);
-    title->setText(op->title);about->setText(op->about);
-    reset->setEnabled(!op->params.isEmpty());
+    title->setText((active.enabled?"":"已跳过   ")+op->title);
+    reset->setEnabled(!op->params.isEmpty() || !active.enabled);
     for (int i=0;i<op->params.size();++i) {
         const auto &spec=op->params[i];
         auto *section=new QWidget;
@@ -348,7 +369,7 @@ void Window::choose(lab::Step step) {
 }
 lab::Pipeline Window::steps() const {
     auto items=prefix;
-    if (active.id!="identity" || items.isEmpty()) items<<active;
+    if (active.id!="identity" || items.isEmpty() || !active.enabled) items<<active;
     return items;
 }
 bool Window::setSteps(const lab::Pipeline &items) {
@@ -359,7 +380,7 @@ bool Window::setSteps(const lab::Pipeline &items) {
     return true;
 }
 void Window::commit() {
-    if (active.id=="identity" || prefix.size()>=11 || busy() || latest.image.isNull()) return;
+    if (active.id=="identity" || prefix.size()>=11 || running || timer.isActive() || waiting || latest.image.isNull()) return;
     prefix<<active;
     choose(lab::defaults("identity"));
 }
@@ -378,21 +399,50 @@ void Window::load(QImage im,QString caption) {
 bool Window::open(const QString &path) {
     if (path.endsWith(".json",Qt::CaseInsensitive)) {
         QFile file(path);
+        inspect::Settings config;
+        if (file.open(QIODevice::ReadOnly)) {
+            if(file.size()<=65536 && inspect::parse(file.readAll(),&config)) {
+                station->apply(config);showInspection(true);return true;
+            }
+            file.close();
+        }
         lab::Pipeline flow;
         if (!file.open(QIODevice::ReadOnly) || file.size()>65536 ||
             !lab::parse(file.readAll(),&flow) || !setSteps(flow)) {
             QMessageBox::warning(this,"流程无效","请检查版本、算法名、参数范围和步骤数量。");
             return false;
         }
+        showInspection(false);
         notify("已加载流程  "+QFileInfo(path).fileName());
         return true;
     }
+    if(pages->currentWidget()==station) return station->open(path);
     QString error;
     auto im=ui::read(path,&error);
     if (im.isNull()) {QMessageBox::warning(this,"无法打开图像",error);return false;}
     load(im,QFileInfo(path).fileName());
     return true;
 }
+void Window::toInspection() {
+    if (transferring || original.isNull()) return;
+    transferring=true;
+    auto *task=new QFutureWatcher<lab::Result>(this);
+    auto *progress=new QProgressDialog("按原图尺寸处理…","取消",0,0,this);
+    progress->setWindowModality(Qt::WindowModal);progress->setMinimumDuration(0);
+    progress->setMinimumWidth(320);progress->show();
+    connect(task,&QFutureWatcher<lab::Result>::finished,this,[this,task,progress,caption=name]{
+        transferring=false;task->deleteLater();progress->deleteLater();
+        if(progress->wasCanceled()) return;
+        progress->hide();
+        const auto out=task->result();
+        if(!out.error.isEmpty()) {notify(out.error);return;}
+        station->load(out.image,caption+"  ·  算法结果");
+        station->apply(inspect::Settings{});
+        showInspection(true);
+    });
+    task->setFuture(QtConcurrent::run([im=original,pipeline=steps()]{return lab::run(im,pipeline);}));
+}
+
 void Window::change() {
     ++revision;
     timer.start();
@@ -401,8 +451,9 @@ void Window::change() {
     add->setEnabled(false);
     pinButton->setEnabled(false);
     QStringList stages;
-    for (int i=0;i<prefix.size();i++) stages<<QString("%1   %2").arg(i+1,2,10,QChar('0')).arg(lab::find(prefix[i].id)->title);
-    if (active.id!="identity") stages<<"预览    "+lab::find(active.id)->title;
+    for (int i=0;i<prefix.size();i++)
+        stages<<QString("%1   %2%3").arg(i+1,2,10,QChar('0')).arg(prefix[i].enabled?"":"跳过   ").arg(lab::find(prefix[i].id)->title);
+    if (active.id!="identity") stages<<(active.enabled?"预览    ":"跳过    ")+lab::find(active.id)->title;
     stepInfo->setText(stages.isEmpty()?"原始图像":stages.join("\n"));
     auto generated=lab::code(steps());
     source->setPlainText(generated);
@@ -411,7 +462,7 @@ void Window::change() {
                       .arg(input.size()==original.size()?"":QString("   预览 %1 × %2").arg(input.width()).arg(input.height())));
     sizeInfo->setToolTip(sizeInfo->text());
     stats->setText("正在计算…");
-    footer->setText("滚轮缩放   ·   拖动平移   ·   双击适屏   ·   预览按 8 位处理，保存时使用原始分辨率");
+    footer->setText(QString("流程    %1 / 12 步         输入    8 位 BGR         OpenCV  %2").arg(steps().size()).arg(CV_VERSION));
 }
 void Window::schedule() {
     if (running) { waiting=true; return; }
@@ -440,13 +491,15 @@ void Window::render() {
     watcher->setFuture(QtConcurrent::run([im=input,pipeline=steps()]{return lab::run(im,pipeline);}));
 }
 void Window::refreshImages() {
-    auto caption=active.id=="identity" && !prefix.isEmpty()?lab::find(prefix.last().id)->title:lab::find(active.id)->title;
+    QString caption="原图";
+    for (const auto &op:steps()) if (op.enabled) caption=lab::find(op.id)->title;
     preview->updateImages(fixed.isNull()?input:fixed,latest.image,fixed.isNull()?"原图":fixedName,caption);
 }
 void Window::pin() {
     if (pinButton->isChecked()) {
         fixed=latest.image;
-        fixedName="已固定  ·  "+lab::find(steps().last().id)->title;
+        fixedName="已固定";
+        for (const auto &op:steps()) if (op.enabled) fixedName="已固定  ·  "+lab::find(op.id)->title;
         pinButton->setText("取消固定");
     } else {
         fixed={}; fixedName.clear(); pinButton->setText("固定结果");

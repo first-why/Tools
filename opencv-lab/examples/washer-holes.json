@@ -1,0 +1,32 @@
+{
+    "format": "OpenCVLab/1",
+    "steps": [
+        {
+            "args": [
+                1
+            ],
+            "id": "median"
+        },
+        {
+            "args": [
+                0
+            ],
+            "id": "otsu"
+        },
+        {
+            "args": [
+                127,
+                1
+            ],
+            "id": "fillHoles"
+        },
+        {
+            "args": [
+                127,
+                500,
+                3500
+            ],
+            "id": "areaFilter"
+        }
+    ]
+}

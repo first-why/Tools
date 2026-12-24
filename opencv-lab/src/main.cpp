@@ -19,7 +19,9 @@ int main(int argc, char **argv) {
         QObject::connect(&poll,&QTimer::timeout,&w,[&]{
             if (w.busy()) return;
             auto formats=QImageReader::supportedImageFormats();
-            bool ok=!w.result().image.isNull() && formats.contains("jpeg") && formats.contains("tiff");
+            const auto inspection=w.inspection()->result();
+            bool ok=inspection.count==41 && inspection.passed==40 && inspection.missing==1 &&
+                    !w.result().image.isNull() && formats.contains("jpeg") && formats.contains("tiff");
             app.exit(ok && !w.grab().isNull() ? 0 : 2);
         });
         poll.start(180);
@@ -27,6 +29,10 @@ int main(int argc, char **argv) {
         return app.exec();
     }
     w.show();
-    if (app.arguments().size() > 1) w.open(app.arguments().at(1));
+    for (const auto &arg:app.arguments().mid(1)) {
+        if (arg=="--lab") w.showInspection(false);
+        else if (arg=="--inspect") w.showInspection(true);
+        else if (!arg.startsWith("--")) w.open(arg);
+    }
     return app.exec();
 }

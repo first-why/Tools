@@ -9,14 +9,14 @@
 | 项目 | 适合做什么 | 下载 |
 | --- | --- | --- |
 | [PixelInspector · 像素分析工作台](./pixel-inspector/) | 16 位灰度、双图同步、ROI 统计、剖面曲线和尺寸标定 | [免安装 ZIP](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/PixelInspector-1.0.0-windows-x64.zip) |
-| [OpenCVLab · 图像算法实验室](./opencv-lab/) | 36 个处理算子、滑动对照、流程预设、批量处理和 C++ 代码导出 | [免安装 ZIP](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/OpenCVLab-1.0.0-windows-x64.zip) |
+| [OpenCVLab · 工业检测与图像算法实验室](./opencv-lab/) | 网格查缺、逐件测量、批量报告、42 个算子、流程调试和 C++ 导出 | [免安装 ZIP](https://github.com/first-why/Tools/releases/download/opencv-lab-v1.1.0/OpenCVLab-1.1.0-windows-x64.zip) |
 | [SerialMaster · 串口调试助手](./serial-master/) | 多串口、HEX 收发、校验计算、8 路波形和离线回放 | [免安装 ZIP](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/SerialMaster-1.0.0-windows-x64.zip) |
 
 | [PixelInspector](./pixel-inspector/) | [OpenCVLab](./opencv-lab/) | [SerialMaster](./serial-master/) |
 | --- | --- | --- |
-| [![像素分析](./pixel-inspector/docs/home.png)](./pixel-inspector/docs/home.png) | [![图像算法调试](./opencv-lab/docs/home.png)](./opencv-lab/docs/home.png) | [![串口数据波形](./serial-master/docs/home.png)](./serial-master/docs/home.png) |
+| [![像素分析](./pixel-inspector/docs/home.png)](./pixel-inspector/docs/home.png) | [![工位检测与测量](./opencv-lab/docs/inspection.png)](./opencv-lab/docs/inspection.png) | [![串口数据波形](./serial-master/docs/home.png)](./serial-master/docs/home.png) |
 
-点击缩略图可查看大图。[发行说明和校验值](https://github.com/first-why/Tools/releases/tag/qt-tools-v1.0.0)中还提供相关 Qt 模块源码。三个应用自带演示素材，SerialMaster 启动时使用内置模拟器。
+点击缩略图可查看大图。[OpenCVLab 1.1.0](https://github.com/first-why/Tools/releases/tag/opencv-lab-v1.1.0) 单独提供新版下载和校验值。[Qt 桌面工具 1.0.0](https://github.com/first-why/Tools/releases/tag/qt-tools-v1.0.0) 保留最初的三个版本及相关 Qt 模块源码。三个应用自带演示素材，SerialMaster 启动时使用内置模拟器。
 
 ## 其他独立项目
 

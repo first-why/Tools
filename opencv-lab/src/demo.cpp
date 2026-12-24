@@ -72,10 +72,10 @@ QImage example(int kind) {
         p.setPen(QColor(240,244,250,rng.bounded(10)));
         p.drawLine(0,y,1100,y);
     }
-    if (kind==1) {
+    if (kind==1 || kind==3) {
         for (int row=0;row<6;++row) for (int x=0;x<7;++x) {
-            if (row==2 && x==4) continue;
-            p.save(); p.translate(106+x*148,110+row*148);
+            if (kind==1 && row==2 && x==4) continue;
+            p.save(); p.translate(qRound((x+.5)*1100/7),80+row*160);
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(10,18,30,130));
             p.drawEllipse(QPoint(6,8),54,54);
@@ -83,7 +83,7 @@ QImage example(int kind) {
             light.setColorAt(0,QColor("#ffffff"));light.setColorAt(1,QColor("#8d99a8"));
             p.setBrush(light); p.drawEllipse(QPoint(0,0),54,54);
             p.setBrush(QColor("#343d49")); p.drawEllipse(QPoint(0,0),26,26);
-            if(row==3 && x==2) p.fillRect(0,-9,63,18,QColor("#2c3541"));
+            if(kind==1 && row==3 && x==2) p.fillRect(0,-9,63,18,QColor("#2c3541"));
             p.restore();
         }
     } else {

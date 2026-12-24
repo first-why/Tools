@@ -1,0 +1,27 @@
+{
+    "autoThreshold": true,
+    "closeRadius": 0,
+    "cols": 7,
+    "dark": false,
+    "excludeBorder": true,
+    "grid": true,
+    "holes": 1,
+    "maxArea": 7700,
+    "maxCount": 0,
+    "minArea": 6200,
+    "minCount": 1,
+    "minHolePixels": 12,
+    "minPixels": 250,
+    "minRoundness": 75,
+    "mmPerPixel": 0,
+    "openRadius": 0,
+    "roi": [
+        0,
+        0,
+        1,
+        1
+    ],
+    "rows": 6,
+    "schema": "OpenCVLab/inspection/1",
+    "threshold": 125
+}

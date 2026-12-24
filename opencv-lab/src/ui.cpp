@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "guide.h"
 #include <QFileInfo>
 #include <QProxyStyle>
 #include <QStyleOption>
@@ -226,8 +227,8 @@ QScrollArea *scroll(QWidget *contents) {
 QHBoxLayout *header(QVBoxLayout *layout, const QString &tagline) {
     auto *h = panel("header");
     h->setFixedHeight(72);
-    auto *items = row(h,0,10);
-    items->setContentsMargins(22,0,20,0);
+    auto *items = row(h,0,6);
+    items->setContentsMargins(17,0,15,0);
     auto *badge = label({});
     auto px = logo(76);
     px.setDevicePixelRatio(2.);
@@ -242,19 +243,28 @@ QHBoxLayout *header(QVBoxLayout *layout, const QString &tagline) {
     layout->addWidget(h);
     return items;
 }
-void finishHeader(QHBoxLayout *items, QWidget *owner, const QString &help) {
+QPushButton *workspaces(QHBoxLayout *items,bool inspection) {
+    auto *nav=row(nullptr,0,4);
+    auto *station=button("工位检测","target","plain");
+    auto *lab=button("算法实验","code","plain");
+    station->setObjectName("toInspection");
+    lab->setObjectName("toLab");
+    auto *current=inspection?station:lab;
+    current->setCheckable(true);current->setChecked(true);
+    QObject::connect(current,&QPushButton::clicked,current,[current]{current->setChecked(true);});
+    nav->addWidget(station);nav->addWidget(lab);
+    items->insertLayout(4,nav);
+    return inspection?lab:station;
+}
+void finishHeader(QHBoxLayout *items, QWidget *owner, bool inspection) {
     items->addWidget(divider(true));
     auto *mode = button({},"theme","plain","切换明暗主题");
-    auto *about = button({},"help","plain","使用说明   F1");
+    auto *about = guideButton(owner,inspection?Topic::Inspection:Topic::Lab);
     items->addWidget(mode);
     items->addWidget(about);
-    about->setShortcut(QKeySequence::HelpContents);
     QObject::connect(mode, &QPushButton::clicked, owner, []{
         theme(!light());
         QSettings().setValue("ui/light", light());
-    });
-    QObject::connect(about, &QPushButton::clicked, owner, [owner,help]{
-        QMessageBox::information(owner, product()+"  1.0", help);
     });
 }
 void compact(QWidget *w) {
@@ -309,8 +319,13 @@ QLabel[kind="title"] { font-size: 15px; font-weight: 600; }
 QLabel[kind="strong"] { font-weight: 600; }
 QLabel[kind="accent"] { color: $acc; font-weight: 600; }
 QLabel[kind="value"] { color: $text; }
+QLabel#verdict { font: bold 23px "Segoe UI"; border-radius: 8px; }
+QLabel#verdict[ok="true"] { color: $pass; background: $passFill; }
+QLabel#verdict[ok="false"] { color: $reject; background: $rejectFill; }
 QLabel[kind="badge"] { color: $acc; background: $tint; padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: 600; }
 QPushButton { background: $panel; color: $text; padding: 6px 12px; border: 1px solid $line; border-radius: 6px; min-height: 20px; }
+QFrame[kind="header"] QPushButton { padding: 6px 8px; }
+QFrame[kind="header"] QPushButton[square="true"] { padding: 0; }
 QPushButton[kind="plain"] { background: transparent; border-color: transparent; }
 QPushButton[square="true"] { padding: 0; }
 QPushButton[kind="compact"] { padding: 3px 7px; }
@@ -368,6 +383,8 @@ QToolTip { background: $raised; color: $text; padding: 5px; border: 1px solid $l
         .replace("$tint",tint.name()).replace("$raised",raised.name()).replace("$hover",hover.name())
         .replace("$solid", bright ? "#222b38" : "#d2deed")
         .replace("$ink",bright ? "#ffffff" : "#0e1724").replace("$hot",bright ? "#3d4b5f" : "#e2eaf5");
+    css.replace("$passFill",bright?"#e7f5ef":"#16362f").replace("$pass",bright?"#137563":"#81d7be")
+       .replace("$rejectFill",bright?"#fceee9":"#412a2c").replace("$reject",bright?"#b44934":"#ff9d88");
     qApp->setStyleSheet(css);
     for (QWidget *w : QApplication::allWidgets()) {
         if (auto *btn = qobject_cast<QPushButton *>(w); btn && btn->property("symbol").isValid()) reIcon(btn);
@@ -379,7 +396,7 @@ void init(const QString &name) {
     loadArtwork();
     QCoreApplication::setOrganizationName("first-why");
     QCoreApplication::setApplicationName(name);
-    QCoreApplication::setApplicationVersion("1.0.0");
+    QCoreApplication::setApplicationVersion("1.1.0");
     QApplication::setStyle(new ControlStyle);
     QFont f;
     f.setFamilies({"Microsoft YaHei UI","Noto Sans CJK SC","PingFang SC","Segoe UI","DejaVu Sans"});
