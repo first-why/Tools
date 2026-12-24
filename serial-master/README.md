@@ -1,12 +1,45 @@
-# SerialMaster · 串口调试与波形分析
+# SerialMaster · 串口调试与 Modbus 监测
 
-一个会话对应一个端口。可以同时连接不同设备，观察带时间戳的收发字节，按协议解析曲线，保存记录后离线复现。启动默认进入内置模拟器。
+一个应用内有两个独立的工作区。「串口调试」用来收发指令、解析波形和查看越限事件。「Modbus RTU」可按地址读取线圈或寄存器、查看趋势、核对报文。启动时只运行模拟器，真实串口需手动打开。
 
-**[下载 Windows x64 免安装包](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/SerialMaster-1.0.0-windows-x64.zip)**　·　[快速上手](./QuickStart.txt)　·　[回放示例](./examples/recording.json)
+**[下载 Windows x64 免安装包 1.1.0](https://github.com/first-why/Tools/releases/download/pixel-serial-v1.1.0/SerialMaster-1.1.0-windows-x64.zip)**　·　[快速上手](./QuickStart.txt)　·　[离线回放](./examples/recording.json)　·　[通道规则](./examples/monitor.json)
+
+![从站读数、地址趋势、通信统计和原始报文](./docs/modbus.png)
+
+点击右上角 **?** 或按 `F1` 可随时打开[使用指南](./docs/guide.png)。在指南内按 `Ctrl+F` 搜索。通道监测、通信记录和校验计算窗口也有对应的帮助入口。
+
+## 试读一次寄存器
+
+1. 切到「Modbus RTU」，保留内置模拟设备。默认选择 03，从站 1、起始地址 0、数量 12。点「读取一次」检查 TX、RX、CRC 和读数。入场展示的模拟历史不计入通信统计。
+2. 点表格中的某一行，下方显示该地址的趋势。点「开始轮询」连续读取，每次结束后再等待指定间隔。「导出」可保存当前表格或选中地址的趋势 CSV。
+3. 停止轮询，把「模拟响应」分别设为异常码 02、CRC 错误和无响应。每次点「读取一次」，在「通信记录」中打开「仅看失败」。失败保留上次成功的读数和时间，便于回查。
+4. 连接真实设备前，请先释放占用同一串口的普通会话。手动选择 COM 口，配置波特率、校验位及停止位并打开串口，核对设备手册后再读取。切回普通串口页会停止 Modbus 轮询并关闭该页的串口。
+
+| 读取功能 | 单次范围 | 解释方式 |
+| --- | --- | --- |
+| 01 线圈、02 离散输入 | 1 至 2000 位 | 按低位在前解包，每个地址对应 0 或 1 |
+| 03 保持寄存器、04 输入寄存器 | 1 至 125 个寄存器 | UInt16、Int16、UInt32、Int32、Float32。32 位数值需成对读取，支持 ABCD、BADC、CDAB、DCBA |
+
+- 从站范围为 1 至 247，地址使用十进制零起始偏移。若手册用 40001 表示第一项保持寄存器，选 03 并填 0。已给出协议偏移时直接使用。
+- 工程值等于原始读数乘比例再加偏移。更换字节序、类型或选择地址时，可用内存中的历史重新解释。每个地址保留最近 2000 次成功读取。改变读取范围会清空趋势。
+- 当前设备保留最近 500 次完成的请求，记录窗口支持失败筛选、逐帧复制和 CSV 导出。换设备或重新连接会清空这些记录。打开程序或加载回放不会自动向真实设备发送命令。
+- Modbus 页只生成以上四种读请求。普通串口页可手动发送任意字节，从该页切到 Modbus 时停止定时发送，已经打开的普通会话仍接收数据。
+
+![保留校验失败、超时、设备异常与正常应答的通信记录](./docs/traffic.png)
+
+## 监测通道越限
+
+在「串口调试」点「通道监测」，选择 CH1，勾选「启用越限报警」，设置上限 50、下限 0、回差 1，点「应用设置」。模拟值超过 50 时记一次事件，回落到 49 或更低时恢复。也可直接载入 [monitor.json](./examples/monitor.json) 试用三路示例规则。
+
+- 各通道独立累计当前值、最小值、最大值、平均值、有效值 RMS、总体标准差和样本数。暂停波形或隐藏曲线不影响统计。
+- 只在状态切换时写入越限或恢复事件。回差在 0 至上下限间距的一半之间。规则变更从下一条样本开始判断。保留最近 1000 条事件，可将事件和统计快照分别导出 CSV。
+- 统计从本轮解码开始累计。清空会话、重新应用解析参数或重新回放会清空统计和事件，仍保留已应用的通道设置。规则 JSON 与回放 JSON 分别保存。
+
+![通道监测、统计快照与越限事件](./docs/monitor.png)
+
+## 模拟收发与离线回放
 
 ![模拟器、三通道波形和串口日志](./docs/home.png)
-
-## 没有硬件也可以先试
 
 1. 完整解压并运行 `SerialMaster.exe`。启动时自动生成三路模拟数据，不会自动打开物理串口。
 2. 保持 UTF-8 和 CRLF，发送 `10,20,30`。模拟器会回显三个数字。发送 `STATUS?` 会返回新的模拟采样。
@@ -48,9 +81,13 @@
 - 会话记录和普通发送历史只保存在内存。收藏指令与主题写入当前用户的 QSettings。不要收藏敏感信息，分享记录前请检查内容。
 - 打开真实设备前，请核对端口和通信参数。发送前请确认指令含义和末尾字节。正式接入前建议先用回环线或测试设备验证。项目测试覆盖模拟器与协议逻辑，实际 USB 转串口、流控和设备响应需结合现场硬件确认。
 
+## 功能参考
+
+寄存器轮询、值格式和报文记录参考了 [Modbus Poll 用户手册](https://www.modbustools.com/mbpoll-user-manual.html)。通道规则与数据回放参考了 Serial Studio 的[通道配置](https://github.com/Serial-Studio/Serial-Studio/blob/master/doc/help/Operation-Modes.md)和[导出与回放](https://github.com/Serial-Studio/Serial-Studio/blob/master/doc/help/CSV-Export-Playback.md)。报文处理依据 [Modbus 应用协议](https://www.modbus.org/file/secure/modbusprotocolspecification.pdf)和[串行链路指南](https://www.modbus.org/file/secure/modbusoverseriallegacy.pdf#page=13)，使用 Qt SerialPort 和 C++ 实现。
+
 ## 从源码构建
 
-这是独立的 CMake 工程，不依赖仓库中的其他项目。使用 C++17、CMake 3.18+、Qt Widgets 与 SerialPort。启用测试还需 Qt Test。开发时在 Windows x64 上使用 MSVC 2019、Qt 5.15.2 和 Qt 6.6.3完成了编译与测试。
+这是独立的 CMake 工程，不依赖仓库中的其他项目。使用 C++17、CMake 3.18+、Qt Widgets 与 SerialPort。启用测试还需 Qt Test。开发时在 Windows x64 上使用 MSVC 2019、Qt 5.15.2 和 Qt 6.6.3 完成了编译与测试。
 
 在当前项目目录中打开 PowerShell，确保 CMake 可用。将下面的示例路径替换为自己安装的 MSVC x64 开发包路径。
 
@@ -67,7 +104,7 @@ cd build
 ctest -C Release --output-on-failure
 ```
 
-免安装包可直接在 PowerShell 中运行 `.\SerialMaster.exe --self-test` 进行启动自检。进程退出码 0 表示模拟器生成了有效采样并完成界面绘制。
+在解压目录运行 `(Start-Process .\SerialMaster.exe -ArgumentList '--self-test' -WindowStyle Hidden -PassThru -Wait).ExitCode`。返回 0 表示模拟采样、Modbus 示例解码和界面绘制通过。自检不会打开真实串口。
 
 ## 授权
 

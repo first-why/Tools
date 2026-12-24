@@ -15,9 +15,12 @@ int main(int argc, char **argv) {
     if (app.arguments().contains("--self-test")) {
         w.setAttribute(Qt::WA_DontShowOnScreen);
         w.show();
+        w.showModbus(true);
         QTimer poll;
         QObject::connect(&poll,&QTimer::timeout,&w,[&]{
             bool ok=w.current()->state()==Session::State::Simulation && !w.current()->samples().empty();
+            ok=ok && !w.modbus()->connected() && w.modbus()->dataSet().rows().size()==12 &&
+                !w.modbus()->dataSet().trend(0).isEmpty();
             app.exit(ok && !w.grab().isNull() ? 0 : 2);
         });
         poll.start(180);

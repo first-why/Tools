@@ -15,7 +15,7 @@ void Plot::feed(const QVector<wire::Sample> &points) {
     if (points.isEmpty()) return;
     for(const auto &v:points) {
         ring.push_back(v);
-        if(ring.size()>20000) ring.pop_front();
+        while(ring.size()>capacity) ring.pop_front();
     }
     if(!paused) update();
 }
@@ -62,7 +62,7 @@ void Plot::paintEvent(QPaintEvent *) {
     keys.fill(QRectF());
     if (!n) {
         p.setPen(ui::muted());
-        p.drawText(rect(),Qt::AlignCenter,"等待有效数据帧\nCSV 每行 1 至 8 个数值，或使用定长帧解析");
+        p.drawText(rect(),Qt::AlignCenter,"等待有效数据");
         return;
     }
     int channels=0;
@@ -94,7 +94,7 @@ void Plot::paintEvent(QPaintEvent *) {
     const auto &at=points[size_t(begin+selected)];
     for(int k=0;k<channels;k++) {
         int row=k/columns;
-        const int itemWidth=qMin(148,width()/qMin(columns,channels));
+        const int itemWidth=qMin(legend.isEmpty()?148:260,width()/qMin(columns,channels));
         keys[k]=QRectF((k%columns)*itemWidth,row*25,itemWidth-3,24);
         auto box=keys[k];
         p.setPen(Qt::NoPen);
@@ -102,7 +102,7 @@ void Plot::paintEvent(QPaintEvent *) {
         p.drawRoundedRect(QRectF(box.left()+3,box.center().y()-2,15,4),2,2);
         p.setPen(hide[k]?ui::muted():ui::text());
         p.setFont(ui::mono(13,true));
-        const auto text=QString("CH%1  %2").arg(k+1).arg(k<at.y.size()?valueText(at.y[k]):"—");
+        const auto text=(legend.isEmpty()?QString("CH%1").arg(k+1):legend)+"  "+(k<at.y.size()?valueText(at.y[k]):"—");
         p.drawText(box.adjusted(24,0,0,0),Qt::AlignLeft|Qt::AlignVCenter,text);
     }
     p.setFont(ui::mono(11));

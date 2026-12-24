@@ -1,4 +1,5 @@
 #pragma once
+#include "guide.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QFrame>
@@ -36,7 +37,8 @@ QHBoxLayout *row(QWidget *parent = nullptr, int margin = 0, int gap = 8);
 QVBoxLayout *col(QWidget *parent = nullptr, int margin = 0, int gap = 8);
 QScrollArea *scroll(QWidget *contents);
 QHBoxLayout *header(QVBoxLayout *layout, const QString &tagline);
-void finishHeader(QHBoxLayout *layout, QWidget *owner, const QString &help);
+QPushButton *navigation(QHBoxLayout *layout,bool second);
+void finishHeader(QHBoxLayout *layout,QWidget *owner,Topic topic);
 void compact(QWidget *w);
 QString imageFilter();
 QImage read(const QString &path, QString *error);

@@ -1,4 +1,7 @@
 #include "session.h"
+#include "monitorwindow.h"
+#include "widgets.h"
+#include <QGridLayout>
 #include <QDateTime>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -71,7 +74,7 @@ Session::Session(bool demo,QWidget *parent):QWidget(parent) {
     work->addWidget(sender());
     auto *bottom=row(nullptr,0,16);
     bottom->setContentsMargins(5,0,6,0);
-    notice=label("选择端口后手动连接  ·  也可使用内置模拟器","tiny");
+    notice=label("串口未连接","tiny");
     notice->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
     bottom->addWidget(notice,1);
     rxCount=label({},"mono");txCount=label({},"mono");errors=label({},"tiny");
@@ -85,7 +88,7 @@ Session::Session(bool demo,QWidget *parent):QWidget(parent) {
            e==QSerialPort::DeviceNotFoundError || e==QSerialPort::PermissionError) disconnectPort();
         message("串口异常  ·  "+problem);
     });
-    connect(&demoTimer,&QTimer::timeout,this,&Session::generate);
+    connect(&demoTimer,&QTimer::timeout,this,[this]{generate();updateCounters();});
     connect(&cycleTimer,&QTimer::timeout,this,&Session::sendOnce);
     connect(&uiTimer,&QTimer::timeout,this,[this]{updateCounters(); if(repaintLog && isVisible() && !hold->isChecked()) renderLog();});
     replayTimer.setSingleShot(true);
@@ -150,8 +153,7 @@ QWidget *Session::options() {
     format=combo({"文本数字  ·  CSV","定长二进制帧","仅记录原始数据"});
     format->setObjectName("decoderMode");
     outer->addWidget(format);
-    help=label("每行 1 至 8 个数值，用逗号、分号或 Tab 分隔，CR / LF 结束。","tiny");
-    help->setWordWrap(true);outer->addWidget(help);
+
     custom=new QWidget;
     auto *cfg=form(custom);
     headerText=new QLineEdit("AA 55");headerText->setMaxLength(96);
@@ -173,9 +175,7 @@ QWidget *Session::options() {
     connect(apply,&QPushButton::clicked,this,[this]{if (applyDecoder()) message("解析参数已更新，波形已重置");});
     connect(format,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int i){
         custom->setVisible(i==1);
-        help->setText(i==0?"每行 1 至 8 个数值，用逗号、分号或 Tab 分隔，CR / LF 结束。":
-            i==1?"模拟帧为 AA 55 + 三路小端 Int16 + CRC，系数 0.01。偏移从帧头第 0 字节算起。":
-                 "保留原始收发记录，不解析曲线。");
+
         if (!applyDecoder()) {
             QSignalBlocker lock(format);
             format->setCurrentIndex(int(config.format));
@@ -184,11 +184,34 @@ QWidget *Session::options() {
                 headerText->setText("AA 55");length->setValue(10);offset->setValue(2);
                 channels->setValue(3);field->setCurrentIndex(0);check->setCurrentIndex(1);
                 endian->setCurrentIndex(0);gain->setValue(.01);
-                help->setText("已恢复上次生效的模式。再次选择定长帧可从默认格式重新设置。");
+
             }
         }
         else if (mode==State::Simulation) viewAs->setCurrentIndex(i==1?1:0);
     });
+    outer->addWidget(divider());
+    auto *heading=row();
+    heading->addWidget(label("通道概览","title"));heading->addStretch();
+    alarmCount=label({},"badge");heading->addWidget(alarmCount);
+    outer->addLayout(heading);
+    auto *grid=new QGridLayout;
+    grid->setContentsMargins(0,0,0,0);grid->setVerticalSpacing(7);
+    grid->addWidget(label("通道","tiny"),0,0);
+    grid->addWidget(label("当前值","tiny"),0,1,Qt::AlignRight);
+    grid->addWidget(label("平均值","tiny"),0,2,Qt::AlignRight);
+    for (int j=0;j<3;++j) {
+        const auto i=size_t(j);
+        channelNames[i]=label({},"strong");channelNames[i]->setTextFormat(Qt::PlainText);
+        latest[i]=label({},"mono");averages[i]=label({},"mono");
+        int column=0;
+        for (auto *item:{channelNames[i],latest[i],averages[i]}) {
+            item->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+            if (column) item->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+            grid->addWidget(item,j+1,column++);
+        }
+    }
+    for (int j=0;j<3;++j) grid->setColumnStretch(j,1);
+    outer->addLayout(grid);
     outer->addStretch();
     status=label({},"tiny");status->setWordWrap(true);
     outer->addWidget(status);
@@ -205,7 +228,14 @@ QWidget *Session::scopePanel() {
     pausePlot->setCheckable(true);pausePlot->setObjectName("pausePlot");
     auto *fitBtn=button({},"fit","plain","重置时间窗口");
     auto *csv=button("数据表","save","compact","导出当前会话的采样数据 CSV");
-    head->addWidget(fitBtn);head->addWidget(pausePlot);head->addWidget(csv);
+    auto *monitorBtn=button("通道监测","wave","compact","通道统计与越限报警");
+    monitorBtn->setObjectName("monitor");
+    connect(monitorBtn,&QPushButton::clicked,this,[this]{
+        if(!monitorWindow) monitorWindow=new MonitorWindow(this,stats);
+        monitorWindow->setWindowTitle("SerialMaster  ·  通道监测  /  "+caption());
+        monitorWindow->refresh();monitorWindow->show();monitorWindow->raise();monitorWindow->activateWindow();
+    });
+    head->addWidget(fitBtn);head->addWidget(pausePlot);head->addWidget(monitorBtn);head->addWidget(csv);
     outer->addLayout(head);
     plot=new Plot;
     outer->addWidget(plot,1);
@@ -241,7 +271,7 @@ QWidget *Session::logPanel() {
     log=new QPlainTextEdit;log->setReadOnly(true);
     log->setObjectName("console");
     log->setFont(mono(14));
-    log->setPlaceholderText("连接端口以显示收发记录");
+    log->setPlaceholderText("等待收发数据");
     log->setLineWrapMode(QPlainTextEdit::NoWrap);
     log->setStyleSheet("QPlainTextEdit { border: 0; padding: 0; background: transparent; }");
     outer->addWidget(log,1);
@@ -280,7 +310,7 @@ QWidget *Session::sender() {
     payload->setEditable(true);
     payload->setInsertPolicy(QComboBox::NoInsert);
     payload->lineEdit()->setMaxLength(196608);
-    payload->lineEdit()->setPlaceholderText("输入内容，按 Ctrl + Enter 发送");
+    payload->lineEdit()->setPlaceholderText("发送内容");
     payload->lineEdit()->setFont(mono(14));
     payload->setMinimumContentsLength(12);
     payload->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
@@ -381,7 +411,7 @@ void Session::toggle() {
                 accept({base+i*100,false,wire::simulate(index++,config.format)});
         }
         demoTimer.start(100);
-        message("内置模拟器运行中，未连接物理串口   ·   切换设备请先停止模拟");
+        message("内置模拟器  ·  未连接物理串口");
         renderLog();
         return;
     }
@@ -435,14 +465,16 @@ void Session::accept(const wire::Record &r) {
     if(r.tx) sent+=r.data.size();
     else {
         received+=r.data.size();
-        plot->feed(decoder.feed(r.data,r.ms));
+        const auto samples=decoder.feed(r.data,r.ms);
+        plot->feed(samples);
+        stats.feed(samples);
     }
     repaintLog=true;
 }
 void Session::clear() {
     records.clear();
     received=sent=baseRx=0;lastRate=now();rate=0;
-    decoder.configure(config);plot->reset();
+    decoder.configure(config);plot->reset();stats.reset();
     pausePlot->setChecked(false);hold->setChecked(false);
     log->clear();repaintLog=true;updateCounters();
 }
@@ -458,7 +490,7 @@ bool Session::applyDecoder() {
         c.type=wire::Type(field->currentIndex()); c.check=Check(check->currentIndex());
     }
     if(!c.error().isEmpty()) { message(c.error());return false; }
-    config=c; decoder.configure(c);pausePlot->setChecked(false);plot->reset();
+    config=c; decoder.configure(c);pausePlot->setChecked(false);plot->reset();stats.reset();
     if(mode==State::Simulation) {
         for (int i=0;i<20;i++) generate();
     }
@@ -520,7 +552,7 @@ void Session::setCycle(bool on) {
         }
         if (mode!=State::Simulation && mode!=State::Connected) {stopRepeating();return;}
         nextCommand=0;cycleTimer.start(period->value());
-        message("定时发送已启动，取消「定时」即可停止");
+        message("定时发送中");
     } else { cycleTimer.stop();message("定时发送已停止"); }
     bool live=mode==State::Simulation || mode==State::Connected;
     send->setEnabled(live && !on);rotate->setEnabled(live && !on && saved->count()>1);
@@ -602,7 +634,29 @@ void Session::renderLog() {
     log->verticalScrollBar()->setValue(automatic->isChecked()?log->verticalScrollBar()->maximum():y);
     log->horizontalScrollBar()->setValue(x);
 }
+void Session::leaveTerminal() {
+    stopRepeating();
+    if (monitorWindow) monitorWindow->close();
+}
 void Session::updateCounters() {
+    if (monitorWindow && monitorWindow->isVisible()) monitorWindow->refresh();
+    const auto alerts=stats.alarms();
+    const auto alarmText=alerts?QString("%1 路越限").arg(alerts):QString("无越限");
+    if (alarmCount->text()!=alarmText) {
+        alarmCount->setText(alarmText);
+        alarmCount->setStyleSheet(alerts?"background:#ffebda;color:#954516;":"");
+    }
+    for (int j=0;j<3;++j) {
+        const auto &s=stats.stats(j);
+        const auto &rule=stats.rule(j);
+        const auto i=size_t(j);
+        const auto name=rule.name.isEmpty()?QString("CH%1").arg(j+1):rule.name;
+        auto *title=channelNames[i];
+        title->setText(title->fontMetrics().elidedText(name,Qt::ElideRight,qMax(40,title->width())));
+        title->setToolTip((name+"  "+rule.unit).toHtmlEscaped());
+        latest[i]->setText(s.count?ui::numeric(s.current,2):"—");
+        averages[i]->setText(s.count?ui::numeric(s.mean,2):"—");
+    }
     const auto t=now();
     if (t-lastRate>=1000) {
         rate=qint64((received-baseRx)*1000/(t-lastRate));
@@ -642,7 +696,7 @@ void Session::startReplay(wire::Records rows,const wire::Config &c) {
         QSignalBlocker guard(format);
         format->setCurrentIndex(int(c.format));
         custom->setVisible(c.format==Format::Fixed);
-        help->setText("按文件中的解析配置回放，不会打开串口或向设备发送指令。");
+
         headerText->setText(QString::fromLatin1(c.header.toHex(' ').toUpper()));
         length->setValue(c.length);offset->setValue(c.offset);channels->setValue(c.channels);
         field->setCurrentIndex(int(c.type));endian->setCurrentIndex(c.little?0:1);
@@ -671,7 +725,7 @@ void Session::replayTick() {
         replayTimer.start(qMax(1,qRound(qMin(ms,2000.))));
     } else {
         replayPause->setEnabled(false);
-        message("回放已完成   ·   可以重新回放或导出采样数据");
+        message("回放已完成");
         renderLog();
     }
 }

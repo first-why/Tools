@@ -11,9 +11,15 @@ using namespace ui;
 Window::Window() {
     setWindowTitle("SerialMaster  ·  串口调试助手");
     resize(1440,920);
-    auto *outer=col(this,0,0);
-    auto *top=header(outer,"串口调试助手");
-    auto *crc=button("校验计算","code","plain");
+    stack=new QStackedLayout(this);
+    stack->setContentsMargins(0,0,0,0);
+    terminal=new QWidget;
+    terminal->setObjectName("terminal");
+    auto *outer=col(terminal,0,0);
+    auto *top=header(outer,{});
+    auto *rtu=navigation(top,false);
+    connect(rtu,&QPushButton::clicked,this,[this]{showModbus(true);});
+    auto *crc=button("校验计算","code","plain");crc->setObjectName("checksumTool");
     auto *play=button("回放记录","play","plain","在独立的离线标签页中回放 JSON");
     auto *exportBtn=button("导出","save");
     auto *menu=new QMenu(exportBtn);
@@ -25,12 +31,7 @@ Window::Window() {
     create->setObjectName("newSession");
     create->setShortcut(QKeySequence("Ctrl+T"));
     for(auto *btn : {crc,play,exportBtn,create}) top->addWidget(btn);
-    finishHeader(top,this,
-        "启动时使用内置模拟器。要连接设备，请新建会话或停止模拟，选择端口并设置波特率，再点击打开端口。\n\n"
-        "文本模式按 CR 或 LF 分行。定长帧按帧头查找，字段为连续的同类型数值，校验覆盖帧头和内容。更新参数后请点击应用。\n\n"
-        "单击通道名隐藏曲线，滚轮改变采样窗口。暂停波形或日志只冻结显示。"
-        "日志视图保留最近 500 条或约 192 KiB，导出包含最近 5000 条或 4 MiB 的原始记录。采样表保留 2 万个点。\n\n"
-        "Ctrl+Enter 发送。校验先于结束符追加，CRC 低字节在前。收藏指令明文保存在本机，收发记录仅在主动导出时写入文件。");
+    finishHeader(top,terminal,Topic::Terminal);
     tabs=new QTabWidget;
     tabs->setMovable(true);tabs->setDocumentMode(true);
     tabs->setTabsClosable(true);
@@ -47,9 +48,23 @@ Window::Window() {
         auto path=QFileDialog::getOpenFileName(this,"回放收发记录",{},"SerialMaster (*.json)");
         if (!path.isEmpty() && !playFile(path)) QMessageBox::warning(this,"无法回放","文件无效或超过 12 MiB，请使用由 SerialMaster 导出的 JSON 记录。");
     });
+    stack->addWidget(terminal);
+    reader=new ModbusPage;
+    stack->addWidget(reader);
+    connect(reader,&ModbusPage::back,this,[this]{showModbus(false);});
     addSession(true);
     tabs->tabBar()->setDrawBase(false);
     tabs->tabBar()->setFocus();
+}
+void Window::showModbus(bool on) {
+    if (on) {
+        for(int i=0;i<tabs->count();++i) qobject_cast<Session *>(tabs->widget(i))->leaveTerminal();
+        stack->setCurrentWidget(reader);
+        reader->enter();
+    } else {
+        reader->leave();
+        stack->setCurrentWidget(terminal);
+    }
 }
 Session *Window::current() const { return qobject_cast<Session *>(tabs->currentWidget()); }
 Session *Window::addSession(bool demo) {
@@ -88,12 +103,13 @@ void Window::closeTab(int index) {
     if (tabs->count()==0) addSession();
 }
 void Window::closeEvent(QCloseEvent *e) {
-    bool connected=false;
+    bool connected=reader->connected();
     for(int i=0;i<tabs->count();++i)
         if(qobject_cast<Session *>(tabs->widget(i))->state()==Session::State::Connected) connected=true;
     if (connected && QMessageBox::question(this,"退出","关闭所有串口并退出？未导出的会话记录会丢失。",
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) {e->ignore();return;}
     for(int i=0;i<tabs->count();++i) qobject_cast<Session *>(tabs->widget(i))->disconnectPort();
+    reader->leave();
     e->accept();
 }
 void Window::checksumDialog() {
@@ -101,7 +117,10 @@ void Window::checksumDialog() {
     dlg.setWindowTitle("校验计算");
     dlg.setMinimumWidth(415);
     auto *box=col(&dlg,20,14);
-    box->addWidget(label("待校验的字节  ·  HEX","title"));
+    dlg.setWindowFlag(Qt::WindowContextHelpButtonHint,false);
+    auto *head=row();
+    head->addWidget(label("待校验的字节  ·  HEX","title"));head->addStretch();
+    head->addWidget(guideButton(&dlg,Topic::Checksum));box->addLayout(head);
     auto *value=new QLineEdit("01 03 00 00 00 0A");
     box->addWidget(value);
     auto *out=label({},"mono");

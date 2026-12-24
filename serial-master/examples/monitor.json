@@ -1,0 +1,69 @@
+{
+    "channels": [
+        {
+            "enabled": true,
+            "high": 50,
+            "hysteresis": 1,
+            "low": 34,
+            "name": "温度",
+            "unit": "℃"
+        },
+        {
+            "enabled": true,
+            "high": 37,
+            "hysteresis": 0.5,
+            "low": 21,
+            "name": "压力",
+            "unit": "kPa"
+        },
+        {
+            "enabled": true,
+            "high": 20,
+            "hysteresis": 0.5,
+            "low": 8,
+            "name": "流量",
+            "unit": "L/min"
+        },
+        {
+            "enabled": false,
+            "high": 50,
+            "hysteresis": 1,
+            "low": 0,
+            "name": "",
+            "unit": ""
+        },
+        {
+            "enabled": false,
+            "high": 50,
+            "hysteresis": 1,
+            "low": 0,
+            "name": "",
+            "unit": ""
+        },
+        {
+            "enabled": false,
+            "high": 50,
+            "hysteresis": 1,
+            "low": 0,
+            "name": "",
+            "unit": ""
+        },
+        {
+            "enabled": false,
+            "high": 50,
+            "hysteresis": 1,
+            "low": 0,
+            "name": "",
+            "unit": ""
+        },
+        {
+            "enabled": false,
+            "high": 50,
+            "hysteresis": 1,
+            "low": 0,
+            "name": "",
+            "unit": ""
+        }
+    ],
+    "schema": "SerialMaster.monitor/1"
+}

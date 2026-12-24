@@ -1,5 +1,7 @@
 #pragma once
 #include "plot.h"
+#include "monitor.h"
+class MonitorWindow;
 #include "ui.h"
 #include <QCheckBox>
 #include <QDoubleSpinBox>
@@ -18,6 +20,8 @@ public:
     ~Session() override;
     void disconnectPort();
     void refreshPorts();
+    void leaveTerminal();
+    const watch::Monitor &monitor() const { return stats; }
     void exportLog(bool json);
     void exportSamples();
     void startReplay(wire::Records rows,const wire::Config &c);
@@ -64,9 +68,12 @@ private:
     QPlainTextEdit *log;
     QComboBox *payload;
     QPushButton *connectBtn,*rescan,*send,*saveCmd,*delCmd,*hold,*pausePlot,*apply,*replayPause;
-    QLabel *notice,*rxCount,*txCount,*linkState,*errors,*windowLabel,*txInfo,*help,*status,*replayStatus;
+    QLabel *notice,*rxCount,*txCount,*linkState,*errors,*windowLabel,*txInfo,*status,*replayStatus,*alarmCount;
     QWidget *custom,*playBar;
     Plot *plot;
+    watch::Monitor stats;
+    MonitorWindow *monitorWindow=nullptr;
+    std::array<QLabel *,3> channelNames{},latest{},averages{};
     QWidget *portForm;
     QSerialPort serial;
     wire::Decoder decoder;

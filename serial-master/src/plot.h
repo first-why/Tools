@@ -9,6 +9,8 @@ public:
     Plot();
     void feed(const QVector<wire::Sample> &points);
     void reset();
+    void setCapacity(size_t limit) { capacity=qBound(size_t(1),limit,size_t(20000)); }
+    void setLegend(const QString &text) { legend=text; update(); }
     void pause(bool enabled);
     const wire::Samples &samples() const { return ring; }
     int windowSize() const { return visible; }
@@ -23,6 +25,8 @@ protected:
     void leaveEvent(QEvent *) override;
 private:
     wire::Samples ring,held;
+    size_t capacity=20000;
+    QString legend;
     std::array<bool,8> hide{};
     std::array<QRectF,8> keys{};
     bool paused=false;

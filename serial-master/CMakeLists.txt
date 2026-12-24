@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(SerialMaster VERSION 1.0.0 LANGUAGES CXX)
+project(SerialMaster VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,15 @@ endif()
 add_library(workbench STATIC
     resources/controls.qrc
     src/ui.cpp
+    src/guide.cpp
     src/protocol.cpp
+    src/monitor.cpp
+    src/monitorwindow.cpp
+    src/rtu.cpp
+    src/traffic.cpp
+    src/registers.cpp
+    src/modbuspage.cpp
+    src/mbview.cpp
     src/plot.cpp
     src/session.cpp
     src/window.cpp
