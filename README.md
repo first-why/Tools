@@ -2,6 +2,24 @@
 
 这里收录了我整理和开发的实用工具。每个项目都可以单独下载、运行和维护。使用说明和授权信息见各自目录。
 
+## Qt 与 C++ 桌面工具
+
+三个项目都可以单独下载。Windows x64 用户完整解压后双击同名 EXE 即可使用，无需另外安装 Qt、OpenCV 或 Python。源码目录各自包含 CMake 工程、构建脚本、示例和自动化测试。
+
+| 项目 | 适合做什么 | 下载 |
+| --- | --- | --- |
+| [PixelInspector · 像素分析工作台](./pixel-inspector/) | 16 位灰度、双图同步、ROI 统计、剖面曲线和尺寸标定 | [免安装 ZIP](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/PixelInspector-1.0.0-windows-x64.zip) |
+| [OpenCVLab · 图像算法实验室](./opencv-lab/) | 36 个处理算子、滑动对照、流程预设、批量处理和 C++ 代码导出 | [免安装 ZIP](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/OpenCVLab-1.0.0-windows-x64.zip) |
+| [SerialMaster · 串口调试助手](./serial-master/) | 多串口、HEX 收发、校验计算、8 路波形和离线回放 | [免安装 ZIP](https://github.com/first-why/Tools/releases/download/qt-tools-v1.0.0/SerialMaster-1.0.0-windows-x64.zip) |
+
+| [PixelInspector](./pixel-inspector/) | [OpenCVLab](./opencv-lab/) | [SerialMaster](./serial-master/) |
+| --- | --- | --- |
+| [![像素分析](./pixel-inspector/docs/home.png)](./pixel-inspector/docs/home.png) | [![图像算法调试](./opencv-lab/docs/home.png)](./opencv-lab/docs/home.png) | [![串口数据波形](./serial-master/docs/home.png)](./serial-master/docs/home.png) |
+
+点击缩略图可查看大图。[发行说明和校验值](https://github.com/first-why/Tools/releases/tag/qt-tools-v1.0.0)中还提供相关 Qt 模块源码。三个应用自带演示素材，SerialMaster 启动时使用内置模拟器。
+
+## 其他独立项目
+
 | 工具 | 用途 | 如何启动 | 下载 |
 | --- | --- | --- | --- |
 | [LocalTool · 离线万能工具箱](./localtool/) | 20 个图片、PDF、文本、开发和日常工具 | 用浏览器打开 `LocalTool.html` | [离线版 ZIP](https://github.com/first-why/Tools/raw/refs/heads/main/localtool/LocalTool.zip) |
