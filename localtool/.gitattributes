@@ -1,0 +1,8 @@
+*.zip binary
+*.png binary
+*.ts text eol=lf
+*.tsx text eol=lf
+*.css text eol=lf
+*.mjs text eol=lf
+index.html text eol=lf
+LocalTool.html binary
